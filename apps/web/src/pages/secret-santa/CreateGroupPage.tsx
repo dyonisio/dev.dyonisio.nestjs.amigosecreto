@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { Checkbox, Field, fieldError, FormError, PageHeader, Section } from '../../components/ui';
@@ -52,9 +52,16 @@ export function CreateGroupPage() {
   const { m } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const action = useAction();
 
-  const [theme, setTheme] = useState<SecretSantaTheme>('havaianas');
+  const initialThemeParam = new URLSearchParams(location.search).get('theme');
+  const initialTheme: SecretSantaTheme =
+    initialThemeParam && THEMES.includes(initialThemeParam as SecretSantaTheme)
+      ? (initialThemeParam as SecretSantaTheme)
+      : 'havaianas';
+
+  const [theme, setTheme] = useState<SecretSantaTheme>(initialTheme);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [eventDate, setEventDate] = useState('');
@@ -66,7 +73,7 @@ export function CreateGroupPage() {
   const [includeOwner, setIncludeOwner] = useState(true);
   const [ownerDisplayName, setOwnerDisplayName] = useState(user?.name ?? '');
   const [giftFields, setGiftFields] = useState<GiftFieldConfig[]>(
-    THEME_PRESETS.havaianas.map((f) => ({ ...f })),
+    THEME_PRESETS[initialTheme].map((f) => ({ ...f })),
   );
 
   const selectTheme = (next: SecretSantaTheme) => {

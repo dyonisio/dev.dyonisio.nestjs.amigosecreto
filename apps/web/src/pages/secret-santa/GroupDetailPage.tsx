@@ -299,6 +299,32 @@ export function GroupDetailPage() {
       />
       {group.description && <p style={{ marginTop: 4 }}>{group.description}</p>}
 
+      <div className="ss-kpi-grid" style={{ marginTop: 14 }}>
+        <div className="ss-kpi is-yellow">
+          <div className="ss-kpi-label">{m.secretSanta.tabs.manage}</div>
+          <div className="ss-kpi-value">{group.participants.length}</div>
+        </div>
+        <div className="ss-kpi is-pink">
+          <div className="ss-kpi-label">{m.secretSanta.manage.giftReady}</div>
+          <div className="ss-kpi-value">
+            {group.participants.filter((p) => p.giftInfoCompleted).length}/
+            {group.participants.length}
+          </div>
+        </div>
+        <div className="ss-kpi is-cyan">
+          <div className="ss-kpi-label">
+            {group.status === 'open'
+              ? m.secretSanta.claimStatuses.claimed
+              : m.secretSanta.manage.revealedBadge}
+          </div>
+          <div className="ss-kpi-value">
+            {group.status === 'open'
+              ? `${group.participants.filter((p) => p.claimStatus === 'claimed').length}/${group.participants.length}`
+              : `${group.participants.filter((p) => p.revealed).length}/${group.participants.length}`}
+          </div>
+        </div>
+      </div>
+
       {notice && <SuccessAlert>{notice}</SuccessAlert>}
       <ErrorAlert error={action.error} />
 

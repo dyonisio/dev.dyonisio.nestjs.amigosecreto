@@ -25,11 +25,10 @@ function renderAnonymous(path = '/') {
 beforeEach(() => setLanguage('en'));
 afterEach(() => vi.unstubAllGlobals());
 
-describe('página inicial pública', () => {
-  it('sem login, / mostra a página do produto (e não manda para o login)', async () => {
+describe('página inicial pública do Papelzin', () => {
+  it('sem login, / mostra a landing page pop-art do Papelzin e o papelzin de exemplo interativo', async () => {
     renderAnonymous();
 
-    // a página é carregada sob demanda (lazy): o primeiro carregamento pode demorar na CI
     expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toHaveTextContent(
       APP_NAME,
     );
@@ -37,6 +36,9 @@ describe('página inicial pública', () => {
       'href',
       '/register',
     );
+
+    await userEvent.click(screen.getByRole('button', { name: /Open slip!/i }));
+    expect(screen.getByText(/YOU DREW: UNCLE CARLOS/i)).toBeInTheDocument();
   });
 
   it('logado, / mostra a página inicial; o painel só abre pelo "Sign in"', async () => {
@@ -55,22 +57,6 @@ describe('página inicial pública', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('"give it your name": o comando e os recursos da AWS seguem o nome digitado', async () => {
-    renderAnonymous();
-    const field = await screen.findByLabelText('Your product name', {}, { timeout: 5000 });
-
-    await userEvent.clear(field);
-    await userEvent.type(field, 'Café São João');
-
-    expect(
-      screen.getByText('node scripts/new-project.mjs --name "Café São João" --color "#1b6c80"'),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/cafe-sao-joao-api, cafe-sao-joao-web/)).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('radio', { name: 'Blue' }));
-    expect(screen.getByText(/--color "#2563eb"/)).toBeInTheDocument();
-  });
-
   it('o e-mail da chamada final chega preenchido no cadastro', async () => {
     renderAnonymous();
 
@@ -78,7 +64,7 @@ describe('página inicial pública', () => {
       await screen.findByLabelText('your email', {}, { timeout: 5000 }),
       'ana@example.com',
     );
-    await userEvent.click(screen.getByRole('button', { name: 'start' }));
+    await userEvent.click(screen.getByRole('button', { name: /Start now/i }));
 
     expect(await screen.findByRole('heading', { name: 'Create your account' })).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toHaveValue('ana@example.com');

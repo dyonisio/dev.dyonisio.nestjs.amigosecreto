@@ -5,23 +5,31 @@ import { useAuth } from '../auth/AuthProvider';
 import { can } from '../auth/permissions';
 import { Icon } from '../components/Icon';
 import { useLoginMethods } from '../components/Reauth';
-import { Avatar, Badge, ErrorAlert, PageHeader } from '../components/ui';
+import { Avatar, Badge, ErrorAlert } from '../components/ui';
 import { useI18n } from '../i18n/I18nProvider';
 import { describeUserAgent, formatDateTime } from '../lib/format';
 import { useQuery } from '../lib/hooks';
+import { GroupCoverCard } from './secret-santa/GroupsPage';
 
 /**
- * Início. A pergunta da tela: "minha conta está protegida, e falta fazer algo?".
- * A resposta é o maior bloco (Proteção da conta), com a próxima ação ao lado de cada item.
- * Quem administra vê também os números de usuários e a atividade recente.
+ * Painel principal do Papelzin: abre direto com o hero pop-art dos seus sorteios,
+ * KPIs rápidos, capas de HQ dos grupos e (abaixo) proteção da conta e admin.
  */
 export function HomePage() {
-  const { m, f } = useI18n();
+  const { m, f, lang } = useI18n();
   const { user } = useAuth();
   const methods = useLoginMethods();
+  const groupsQuery = useQuery(() => api.GET('/api/v1/secret-santa/groups'), []);
   const [resent, setResent] = useState(false);
 
   if (!user) return null;
+
+  const pt = lang === 'pt-BR';
+  const list = groupsQuery.data ?? [];
+  const pendingClaims = list.reduce((sum, g) => sum + (g.isOwner ? g.pendingClaimCount : 0), 0);
+  const readyToReveal = list.filter(
+    (g) => g.status !== 'open' && g.myParticipantId && !g.myRevealed,
+  ).length;
 
   const resend = async () => {
     const { error } = await api.POST('/api/v1/auth/email/resend');
@@ -64,45 +72,84 @@ export function HomePage() {
     },
   ];
   const done = checks.filter((c) => c.ok).length;
-  const missing = checks.filter((c) => !c.ok);
-  const finding =
-    missing.length === 0
-      ? m.home.allSet
-      : missing.length === 1
-        ? f(m.home.missingOne, { step: missing[0]!.title.toLowerCase() })
-        : f(m.home.missingMany, {
-            n: String(missing.length),
-            step: missing[0]!.title.toLowerCase(),
-          });
 
   return (
     <>
-      <PageHeader
-        title={f(m.home.hello, { name: user.name.split(' ')[0]! })}
-        subtitle={finding}
-        actions={
-          <Link className="button" to="/groups/new">
-            <Icon name="gift" /> {m.secretSanta.newGroup}
+      {/* Hero pop-art do Papelzin */}
+      <section className="ss-hero-panel">
+        <div>
+          <span className="ss-hero-kicker">● {pt ? 'PAINEL PAPELZIN' : 'PAPELZIN STUDIO'}</span>
+          <h1>{f(m.home.hello, { name: user.name.split(' ')[0]! })}</h1>
+          <p>
+            {pt
+              ? 'Crie um Amigo Havaiana ou Amigo Secreto, adicione nomes manuais e mande no WhatsApp.'
+              : 'Launch an Amigo Havaiana or Secret Santa, add manual names, and share on WhatsApp.'}
+          </p>
+        </div>
+        <div className="ss-hero-actions">
+          <Link className="button primary" to="/groups/new?theme=havaianas">
+            <Icon name="gift" /> {pt ? 'Criar Amigo Havaiana' : 'New Amigo Havaiana'}
           </Link>
-        }
-      />
+          <Link className="button ss-cyan-btn" to="/groups/new?theme=classic">
+            <Icon name="plus" /> {pt ? 'Novo Amigo Secreto' : 'New Secret Santa'}
+          </Link>
+        </div>
+      </section>
 
-      <SecretSantaHomeCard />
+      {/* KPIs comic */}
+      <div className="ss-kpi-grid">
+        <div className="ss-kpi is-yellow">
+          <div className="ss-kpi-label">{pt ? 'Meus grupos' : 'My groups'}</div>
+          <div className="ss-kpi-value">{groupsQuery.data ? list.length : '—'}</div>
+        </div>
+        <div className="ss-kpi is-pink">
+          <div className="ss-kpi-label">{pt ? 'Aprovar "Sou eu!"' : 'Pending “That’s me!”'}</div>
+          <div className="ss-kpi-value">{groupsQuery.data ? pendingClaims : '—'}</div>
+        </div>
+        <div className="ss-kpi is-cyan">
+          <div className="ss-kpi-label">{pt ? 'Papelzins para abrir' : 'Slips ready to open'}</div>
+          <div className="ss-kpi-value">{groupsQuery.data ? readyToReveal : '—'}</div>
+        </div>
+      </div>
 
+      {/* Meus sorteios em capas de HQ */}
+      <div className="section-title" style={{ marginTop: 8 }}>
+        <h2>{m.secretSanta.title}</h2>
+        <Link to="/groups">{m.home.viewAll}</Link>
+      </div>
+
+      <ErrorAlert error={groupsQuery.error} />
+
+      {groupsQuery.data && list.length === 0 ? (
+        <section className="card" style={{ textAlign: 'center', padding: 32, marginBottom: 24 }}>
+          <h3 style={{ margin: '0 0 6px', fontFamily: 'var(--font-display)' }}>
+            {m.secretSanta.emptyTitle}
+          </h3>
+          <p className="muted" style={{ marginBottom: 16 }}>
+            {m.secretSanta.emptyText}
+          </p>
+          <Link className="button primary" to="/groups/new?theme=havaianas">
+            <Icon name="gift" />{' '}
+            {pt ? 'Criar meu primeiro Amigo Havaiana' : 'Create my first group'}
+          </Link>
+        </section>
+      ) : (
+        <div className="ss-grid" style={{ marginBottom: 28 }}>
+          {list.slice(0, 3).map((g, idx) => (
+            <GroupCoverCard key={g.id} group={g} issueNumber={idx + 1} />
+          ))}
+        </div>
+      )}
+
+      {/* Proteção da conta + dispositivos (compacto e na mesma identidade comic) */}
       <div className="home-grid">
         <section className="card" aria-labelledby="protection">
           <div className="card-head">
             <h2 id="protection">{m.home.protection}</h2>
+            <Badge tone={done === checks.length ? 'success' : 'warning'}>
+              {done} / {checks.length}
+            </Badge>
           </div>
-          <div className="score">
-            <strong className="num">
-              {done}
-              <span className="muted"> / {checks.length}</span>
-            </strong>
-          </div>
-          <p className="muted">
-            {f(m.home.score, { done: String(done), total: String(checks.length) })}
-          </p>
           <div className="meter" aria-hidden="true">
             {checks.map((c, i) => (
               <span key={i} className={c.ok ? 'on' : undefined} />
@@ -131,46 +178,6 @@ export function HomePage() {
 
       {can(user, 'users:read') && <AdminOverview />}
     </>
-  );
-}
-
-function SecretSantaHomeCard() {
-  const { m, f } = useI18n();
-  const q = useQuery(() => api.GET('/api/v1/secret-santa/groups'), []);
-  const list = q.data ?? [];
-
-  return (
-    <section className="card" style={{ marginBottom: 20 }} aria-labelledby="ss-home">
-      <div className="card-head">
-        <h2 id="ss-home">
-          {m.secretSanta.title} <span className="muted num">{q.data ? list.length : ''}</span>
-        </h2>
-        <Link to="/groups">{m.home.viewAll}</Link>
-      </div>
-      {q.data && list.length === 0 && (
-        <p className="muted">
-          {m.secretSanta.emptyText} <Link to="/groups/new">{m.secretSanta.newGroup}</Link>
-        </p>
-      )}
-      {list.length > 0 && (
-        <ul className="rows">
-          {list.slice(0, 3).map((g) => (
-            <li key={g.id}>
-              <Link to={`/groups/${g.id}`} className="row-main plain">
-                <span className="row-title">{g.name}</span>
-                <span className="row-meta">
-                  {m.secretSanta.themes[g.theme]} ·{' '}
-                  {f(m.secretSanta.participantsCount, { n: String(g.participantCount) })}
-                </span>
-              </Link>
-              <Badge tone={g.status === 'drawn' ? 'success' : 'warning'}>
-                {m.secretSanta.statuses[g.status]}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }
 
@@ -210,7 +217,6 @@ function DevicesCard() {
   );
 }
 
-/** Contagens do console: cada número vem do total da própria lista filtrada (nada digitado à mão). */
 function AdminOverview() {
   const { m } = useI18n();
   const { user } = useAuth();
@@ -252,7 +258,6 @@ function AdminOverview() {
   );
 }
 
-/** Os últimos eventos, em duas linhas: o que aconteceu / de onde; a hora à direita. */
 function RecentActivity() {
   const { m, lang } = useI18n();
   const logs = useQuery(
@@ -284,10 +289,6 @@ function RecentActivity() {
   );
 }
 
-/**
- * Quem precisa de uma ação do admin: e-mail não confirmado (o convite pode ter se perdido) ou
- * conta desativada. Lista curta, cada pessoa com o motivo; o clique abre o detalhe.
- */
 function NeedsAttention() {
   const { m } = useI18n();
   const users = useQuery(() => api.GET('/api/v1/users', { params: { query: { limit: 100 } } }), []);

@@ -1,759 +1,632 @@
-import {
-  AnimatePresence,
-  motion,
-  MotionConfig,
-  type Transition,
-  type Variants,
-} from 'motion/react';
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type FormEvent,
-  type MouseEvent,
-} from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ProductMark } from '../components/Icon';
-import { Preferences } from '../components/ui';
-import { API_URL, APP_NAME, LEGAL_OWNER, SUPPORT_EMAIL } from '../config';
+import { Icon, ProductMark } from '../components/Icon';
+import { Badge, Preferences } from '../components/ui';
+import { APP_NAME } from '../config';
 import { useI18n } from '../i18n/I18nProvider';
-import { LANDING, type LandingCopy } from '../landing/content';
-import { useScrollMotion } from '../landing/scroll-motion';
 import './LandingPage.css';
 
-/**
- * Página inicial pública (/ para quem não está logado). Quem está logado vê o Início do painel.
- *
- * A ideia: as formas reais de entrar numa conta passam dentro do nome do produto, no lugar
- * do espaço entre as palavras. As imagens são telas do próprio painel (public/landing/), com
- * dados de exemplo. O texto fica em landing/content.ts.
- *
- * Movimento: Motion (antigo Framer Motion) nas entradas, trocas e controles; GSAP +
- * ScrollTrigger no que depende da rolagem (landing/scroll-motion.ts). Com "reduzir movimento"
- * ligado no sistema, os deslocamentos somem e a página fica parada.
- */
+const STARBURST_PATH =
+  'M50 3 L59 19 L76 9 L75 27 L94 26 L84 42 L99 51 L83 60 L92 77 L74 75 L73 94 L57 83 L48 98 L40 82 L22 91 L25 73 L6 73 L17 57 L2 48 L18 40 L9 22 L27 25 L28 6 L43 18 Z';
+
+const HAVAIANAS_CHIPS = [
+  '33/34',
+  '35/36',
+  '37/38',
+  '39/40',
+  '41/42',
+  '43/44',
+  '45/46',
+  'Slim',
+  'Top',
+  'Tradicional',
+  'Slide',
+];
+
 export default function LandingPage() {
-  const { m, lang } = useI18n();
-  const copy = LANDING[lang];
-  const shots = `/landing/${lang}/`;
-  const root = useRef<HTMLDivElement>(null);
-  const [stage, setStage] = useState(0);
-  const { goToStage, scrollToId } = useScrollMotion({
-    root,
-    stages: copy.deploy.stages.length,
-    onStage: setStage,
-  });
-  const active = useActiveSection(root, SECTIONS);
-
-  const go = (e: MouseEvent<HTMLAnchorElement>, id: string) => {
-    e.preventDefault();
-    scrollToId(id);
-    history.replaceState(null, '', `#${id}`);
-  };
-
-  const links: [string, string][] = [
-    ['recursos', copy.nav.features],
-    ['seu-nome', copy.nav.name],
-    ['deploy', copy.nav.deploy],
-    ['numeros', copy.nav.numbers],
-  ];
-
-  return (
-    <MotionConfig reducedMotion="user">
-      <div className="lp" ref={root}>
-        <header className="lp-nav">
-          <Link to="/" className="lp-wordmark">
-            <ProductMark size={22} />
-            {m.appName}
-          </Link>
-          <nav aria-label={m.appName}>
-            {links.map(([id, label]) => (
-              <a
-                key={id}
-                href={`#${id}`}
-                onClick={(e) => go(e, id)}
-                aria-current={active === id ? 'location' : undefined}
-              >
-                {label}
-                {active === id && (
-                  <motion.span className="lp-nav-mark" layoutId="lp-nav-mark" transition={spring} />
-                )}
-              </a>
-            ))}
-            <Link to="/login" className="lp-nav-signin">
-              {copy.nav.signIn}
-            </Link>
-          </nav>
-        </header>
-
-        <main>
-          <Hero copy={copy} />
-          <PapelzinComicShowcase lang={lang} />
-          <Features copy={copy} shots={shots} />
-          <NameIt copy={copy} />
-          <Deploy
-            copy={copy}
-            stage={stage}
-            onSelect={(i) => {
-              // Com a seção presa na tela, escolher a etapa rola até ela; senão, só troca
-              if (!goToStage.current?.(i)) setStage(i);
-            }}
-          />
-          <Numbers copy={copy} />
-          <StartForm copy={copy} />
-        </main>
-        <Footer copy={copy} onTop={(e) => go(e, 'lp-title')} />
-      </div>
-    </MotionConfig>
-  );
-}
-
-const SECTIONS = ['recursos', 'seu-nome', 'deploy', 'numeros'];
-
-// ---------------------------------------------------------------- movimento: o vocabulário
-
-/** Mola sem quique: firme, assenta rápido. */
-const spring: Transition = { type: 'spring', bounce: 0, visualDuration: 0.5 };
-
-/** Um bloco que sobe e aparece; dentro de um `stagger`, um depois do outro. */
-const rise: Variants = {
-  hidden: { opacity: 0, y: 32 },
-  shown: { opacity: 1, y: 0, transition: { type: 'spring', bounce: 0, visualDuration: 0.8 } },
-};
-
-const stagger = (gap = 0.09): Variants => ({
-  hidden: {},
-  shown: { transition: { staggerChildren: gap } },
-});
-
-/** Dispara a entrada quando o bloco aparece na tela (uma vez). */
-const inView = {
-  initial: 'hidden',
-  whileInView: 'shown',
-  viewport: { once: true, amount: 0.25 },
-} as const;
-
-// ---------------------------------------------------------------- primeira tela
-
-function Hero({ copy }: { copy: LandingCopy }) {
-  const [first, ...rest] = APP_NAME.split(' ');
-  const reduced = usePrefersReducedMotion();
-  const [active, setActive] = useState(0);
-  const way = copy.hero.ways[active]!;
-
-  // As formas de entrar se revezam na janela; com movimento reduzido, fica a primeira
-  useEffect(() => {
-    if (reduced) return;
-    const id = window.setInterval(() => setActive((i) => (i + 1) % copy.hero.ways.length), 2200);
-    return () => window.clearInterval(id);
-  }, [reduced, copy.hero.ways.length]);
-
-  return (
-    <section className="lp-hero" aria-labelledby="lp-title">
-      <h1 id="lp-title" className="lp-hero-title">
-        <span className="lp-word">
-          <span className="lp-word-move is-first">{first}</span>
-        </span>{' '}
-        {/* O texto da janela vem do CSS (attr): o título continua sendo só o nome do produto */}
-        <span className="lp-frame" data-ui aria-hidden="true">
-          <span className="lp-frame-inner">
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={way.label}
-                className="lp-way"
-                initial={{ opacity: 0, y: '70%' }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: '-70%' }}
-                transition={spring}
-              >
-                <span className="lp-way-label" data-text={way.label} />
-                <span className="lp-way-value" data-text={way.value} />
-              </motion.span>
-            </AnimatePresence>
-          </span>
-        </span>{' '}
-        {rest.length > 0 && (
-          <span className="lp-word">
-            <span className="lp-word-move is-last">{rest.join(' ')}</span>
-          </span>
-        )}
-      </h1>
-      <div className="lp-hero-foot">
-        <p className="lp-lead">{copy.hero.lead}</p>
-        <div className="lp-hero-actions">
-          <motion.span whileHover={{ y: -3 }} whileTap={{ scale: 0.96 }} transition={spring}>
-            <Link to="/register" className="lp-button">
-              {copy.hero.create}
-            </Link>
-          </motion.span>
-          <Link to="/login" className="lp-link">
-            {copy.hero.signIn}
-          </Link>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------- vitrine comic do Papelzin
-
-function PapelzinComicShowcase({ lang }: { lang: 'en' | 'pt-BR' }) {
+  const { lang } = useI18n();
+  const navigate = useNavigate();
   const pt = lang === 'pt-BR';
+
+  const [demoOpened, setDemoOpened] = useState(false);
+  const [email, setEmail] = useState('');
+
+  const bursts = pt
+    ? [
+        { tone: 'is-pink', fill: '#ff4d8d', top: '100%', sub: 'Grátis' },
+        { tone: 'is-cyan', fill: '#2da9ff', top: '33–46', sub: 'Havaiana' },
+        { tone: 'is-yellow', fill: '#ffd426', top: 'SOU EU!', sub: 'Sem conta' },
+        { tone: 'is-white', fill: '#ffffff', top: 'SIGILO', sub: 'Total' },
+        { tone: 'is-pink', fill: '#ff4d8d', top: 'Q&A', sub: 'Anônimo' },
+      ]
+    : [
+        { tone: 'is-pink', fill: '#ff4d8d', top: '100%', sub: 'Free' },
+        { tone: 'is-cyan', fill: '#2da9ff', top: '33–46', sub: 'Havaianas' },
+        { tone: 'is-yellow', fill: '#ffd426', top: 'THAT’S ME', sub: 'Guest OK' },
+        { tone: 'is-white', fill: '#ffffff', top: 'SECRET', sub: 'Zero leak' },
+        { tone: 'is-pink', fill: '#ff4d8d', top: 'Q&A', sub: 'Anonymous' },
+      ];
+
   const ribbon = pt
     ? [
         'BAM! AMIGO HAVAIANA',
-        'POW! NOMES MANUAIS',
-        'ZOOM! SOU EU! NO WHATSAPP',
-        'CLINK! PERGUNTAS ANÔNIMAS',
-        'ZAP! SIGILO TOTAL',
+        'WHAM! NOMES MANUAIS',
+        'ZOOM! "SOU EU!" NO WHATSAPP',
+        'KAPOW! PERGUNTAS ANÔNIMAS',
+        'POW! SIGILO TOTAL',
       ]
     : [
         'BAM! AMIGO HAVAIANA',
-        'POW! MANUAL NAMES',
-        'ZOOM! THAT’S ME! LINKS',
-        'CLINK! ANONYMOUS Q&A',
-        'ZAP! ZERO SPOILERS',
-      ];
-  const panels = pt
-    ? [
-        {
-          tone: 'is-pink',
-          sound: 'ZOOM!',
-          tag: 'PAINEL 1',
-          title: 'Amigo Havaiana pronto',
-          body: 'Seletor rápido de numeração (33/34 a 45/46), modelo preferido, cores e observações na ficha de cada participante.',
-        },
-        {
-          tone: 'is-cyan',
-          sound: 'CLINK!',
-          tag: 'PAINEL 2',
-          title: 'Nomes manuais + "Sou eu!"',
-          body: 'Cole a lista de nomes, mande o link no WhatsApp e deixe cada pessoa clicar em "Sou eu!" — com conta ou sem cadastro + PIN.',
-        },
-        {
-          tone: 'is-yellow',
-          sound: 'HELLO!',
-          tag: 'PAINEL 3',
-          title: 'Perguntas anônimas & sigilo',
-          body: 'Nem o organizador vê quem tirou quem. Tire dúvidas anonimamente sobre o presente e abra seu papelzin sem spoilers.',
-        },
-      ]
-    : [
-        {
-          tone: 'is-pink',
-          sound: 'ZOOM!',
-          tag: 'PANEL 1',
-          title: 'Amigo Havaiana ready',
-          body: 'Quick shoe-size chips (33/34–45/46), preferred model, colors and gift notes right on every slip.',
-        },
-        {
-          tone: 'is-cyan',
-          sound: 'CLINK!',
-          tag: 'PANEL 2',
-          title: 'Manual names + "That’s me!"',
-          body: 'Paste your list, share on WhatsApp and let each person claim their name — with an account or guest link + PIN.',
-        },
-        {
-          tone: 'is-yellow',
-          sound: 'HELLO!',
-          tag: 'PANEL 3',
-          title: 'Anonymous Q&A & privacy',
-          body: 'Even the organizer never sees other matches. Send anonymous gift questions and reveal your slip spoiler-free.',
-        },
+        'WHAM! MANUAL NAMES',
+        'ZOOM! "THAT’S ME!" LINKS',
+        'KAPOW! ANONYMOUS Q&A',
+        'POW! ZERO SPOILERS',
       ];
 
-  return (
-    <>
-      <div className="lp-comic-ribbon" aria-hidden="true">
-        <div className="lp-comic-ribbon-track">
-          {ribbon.map((item) => (
-            <span key={item}>{item}</span>
-          ))}
-        </div>
-      </div>
-      <section className="lp-comic-section" aria-label="Papelzin">
-        <span className="lp-comic-kicker">● {pt ? 'POR QUE PAPELZIN' : 'WHY PAPELZIN'}</span>
-        <h2 className="lp-comic-heading">
-          {pt ? 'SORTEIOS QUE' : 'DRAWS THAT'}
-          <span className="lp-comic-pop">{pt ? 'DÃO SHOW!' : 'POP!'}</span>
-        </h2>
-        <div className="lp-comic-panels">
-          {panels.map((p) => (
-            <article key={p.tag} className={`lp-comic-panel ${p.tone}`}>
-              <div className="lp-comic-panel-head">
-                <span className="lp-comic-onomatopoeia">{p.sound}</span>
-                <span className="lp-comic-tag">{p.tag}</span>
-              </div>
-              <h3>{p.title}</h3>
-              <p>{p.body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------- recursos: texto e tela alternando
-
-function Features({ copy, shots }: { copy: LandingCopy; shots: string }) {
-  return (
-    <section id="recursos" className="lp-features" aria-labelledby="lp-features-title">
-      <motion.h2
-        id="lp-features-title"
-        className="lp-display lp-features-title"
-        variants={rise}
-        {...inView}
-      >
-        {copy.features.heading}
-      </motion.h2>
-      {copy.features.items.map((item, i) => (
-        <motion.article
-          key={item.title}
-          className={`lp-row lp-row-${i % 5} ${i % 2 ? 'is-flipped' : ''}`}
-          variants={stagger(0.12)}
-          {...inView}
-        >
-          <div className="lp-row-text">
-            <motion.h3 className="lp-statement" variants={rise}>
-              {item.title}
-            </motion.h3>
-            <motion.p variants={rise}>{item.text}</motion.p>
-          </div>
-          <motion.figure
-            className="lp-row-picture"
-            // a tela se abre como um obturador (sempre visível: só o recorte muda)
-            variants={{
-              hidden: { clipPath: 'inset(14% 8% 14% 8%)', y: 40 },
-              shown: {
-                clipPath: 'inset(0% 0% 0% 0%)',
-                y: 0,
-                transition: { type: 'spring', bounce: 0, visualDuration: 1 },
-              },
-            }}
-          >
-            <div className="lp-parallax">
-              {item.image.endsWith('.mp4') ? (
-                <video
-                  src={shots + item.image}
-                  poster={shots + 'console-poster.jpg'}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  aria-label={item.alt}
-                  width={1280}
-                  height={800}
-                />
-              ) : (
-                <img src={shots + item.image} alt={item.alt} loading="lazy" />
-              )}
-            </div>
-          </motion.figure>
-        </motion.article>
-      ))}
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------- "dê o seu nome": a coisa viva
-
-/** O mesmo identificador que scripts/new-project.mjs deriva do nome. */
-function slugify(text: string): string {
-  return (
-    text
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 30)
-      .replace(/-+$/, '') || 'meu-produto'
-  );
-}
-
-function NameIt({ copy }: { copy: LandingCopy }) {
-  const c = copy.name;
-  const [name, setName] = useState(c.examples[0]!);
-  const [color, setColor] = useState(c.colors[0]!.value);
-  const shown = name.trim() || c.placeholder;
-  const initial = shown.charAt(0).toUpperCase();
-  const slug = slugify(shown);
-  const command = `node scripts/new-project.mjs --name "${shown.replace(/"/g, '')}" --color "${color}"`;
-
-  return (
-    <motion.section
-      id="seu-nome"
-      className="lp-name"
-      aria-labelledby="lp-name-title"
-      variants={stagger(0.1)}
-      {...inView}
-    >
-      <motion.h2 id="lp-name-title" className="lp-statement" variants={rise}>
-        {c.heading}
-      </motion.h2>
-      <motion.label className="lp-name-field" data-ui variants={rise}>
-        <span className="lp-sr">{c.inputLabel}</span>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value.slice(0, 40))}
-          placeholder={c.placeholder}
-          spellCheck={false}
-          autoComplete="off"
-        />
-      </motion.label>
-
-      <motion.div className="lp-name-answer" variants={rise}>
-        <div className="lp-console" data-ui style={{ '--brand': color } as CSSProperties}>
-          <div className="lp-console-side">
-            <motion.span
-              className="lp-console-mark"
-              animate={{ backgroundColor: color }}
-              transition={{ duration: 0.4 }}
-            >
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span
-                  key={initial}
-                  initial={{ y: 14, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: -14, opacity: 0 }}
-                  transition={spring}
-                >
-                  {initial}
-                </motion.span>
-              </AnimatePresence>
-            </motion.span>
-            <span className="lp-console-name">
-              <strong>{shown}</strong>
-              <small>{c.console}</small>
-            </span>
-            <ul>
-              {c.menu.map((item, i) => (
-                <li key={item} className={i === 2 ? 'is-on' : undefined}>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="lp-console-main">
-            <strong>{c.signInTo.replace('{name}', shown)}</strong>
-            <span className="lp-console-input" />
-            <span className="lp-console-input" />
-            <motion.span
-              className="lp-console-button"
-              animate={{ backgroundColor: color }}
-              transition={{ duration: 0.4 }}
-            >
-              {c.signInTo.split(' ')[0]}
-            </motion.span>
-          </div>
-        </div>
-        <div className="lp-command">
-          <p>{c.commandLabel}</p>
-          <pre>
-            <code>{command}</code>
-          </pre>
-          <p className="lp-small">{c.resources.replaceAll('{slug}', slug)}</p>
-        </div>
-      </motion.div>
-
-      <motion.div className="lp-name-controls" variants={rise}>
-        <div role="group" aria-label={c.examplesLabel} className="lp-examples">
-          {c.examples.map((example) => (
-            <button
-              key={example}
-              type="button"
-              className={example === name ? 'is-on' : undefined}
-              onClick={() => setName(example)}
-            >
-              {example}
-              {example === name && (
-                <motion.span className="lp-underline" layoutId="lp-example" transition={spring} />
-              )}
-            </button>
-          ))}
-        </div>
-        <div role="radiogroup" aria-label={c.colorLabel} className="lp-swatches">
-          {c.colors.map((option) => (
-            <motion.button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={option.value === color}
-              aria-label={option.name}
-              title={option.name}
-              style={{ background: option.value }}
-              onClick={() => setColor(option.value)}
-              whileHover={{ y: -4 }}
-              whileTap={{ scale: 0.9 }}
-              transition={spring}
-            >
-              {option.value === color && (
-                <motion.span className="lp-swatch-ring" layoutId="lp-swatch" transition={spring} />
-              )}
-            </motion.button>
-          ))}
-        </div>
-      </motion.div>
-    </motion.section>
-  );
-}
-
-// ---------------------------------------------------------------- deploy
-
-function Deploy({
-  copy,
-  stage,
-  onSelect,
-}: {
-  copy: LandingCopy;
-  stage: number;
-  onSelect: (index: number) => void;
-}) {
-  const stages = copy.deploy.stages;
-  const current = stages[stage]!;
-  const site = window.location.host;
-  const api = API_URL.replace(/^https?:\/\//, '');
-  const log = current.log.map((line) => line.replace('{site}', site).replace('{api}', api));
-
-  return (
-    <section
-      id="deploy"
-      className="lp-deploy"
-      aria-labelledby="lp-deploy-title"
-      style={{ '--progress': stage / (stages.length - 1) } as CSSProperties}
-    >
-      <div className="lp-deploy-clause">
-        <h2 id="lp-deploy-title" className="lp-display" aria-live="polite">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={stage}
-              className="lp-clause"
-              initial={{ opacity: 0, y: 36 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -36 }}
-              transition={{ type: 'spring', bounce: 0, visualDuration: 0.35 }}
-            >
-              {current.clause}
-            </motion.span>
-          </AnimatePresence>
-        </h2>
-      </div>
-      <div className="lp-deploy-screen">
-        {/* o terminal "digita" a etapa: uma linha depois da outra */}
-        <motion.pre data-ui key={stage} initial="hidden" animate="shown" variants={stagger(0.11)}>
-          {log.map((line, i) => (
-            <motion.code
-              key={i}
-              variants={{
-                hidden: { opacity: 0, x: -10 },
-                shown: { opacity: 1, x: 0, transition: { duration: 0.22 } },
-              }}
-            >
-              {line}
-            </motion.code>
-          ))}
-        </motion.pre>
-      </div>
-      <div className="lp-deploy-control">
-        <div className="lp-slider">
-          <input
-            type="range"
-            min={0}
-            max={stages.length - 1}
-            step={1}
-            value={stage}
-            aria-label={copy.deploy.sliderLabel}
-            aria-valuetext={current.name}
-            onChange={(e) => onSelect(Number(e.target.value))}
-          />
-        </div>
-        <ol>
-          {stages.map((s, i) => (
-            <li key={s.name}>
-              <button
-                type="button"
-                className={i === stage ? 'is-on' : undefined}
-                onClick={() => onSelect(i)}
-              >
-                {s.name}
-                {i === stage && (
-                  <motion.span className="lp-underline" layoutId="lp-stage" transition={spring} />
-                )}
-              </button>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------- números
-
-function Numbers({ copy }: { copy: LandingCopy }) {
-  return (
-    <section id="numeros" className="lp-numbers" aria-labelledby="lp-numbers-title">
-      <motion.div className="lp-numbers-intro" variants={stagger()} {...inView}>
-        <motion.h2 id="lp-numbers-title" className="lp-display" variants={rise}>
-          {copy.numbers.heading}
-        </motion.h2>
-        <motion.p variants={rise}>{copy.numbers.lead}</motion.p>
-      </motion.div>
-      <motion.dl className="lp-ledger" variants={stagger(0.1)} {...inView}>
-        {copy.numbers.figures.map((figure) => (
-          <motion.div key={figure.caption} className="lp-figure" variants={rise}>
-            <dt className="lp-figure-value" data-value={figure.value}>
-              <span className="lp-whole">{figure.value}</span>
-              {figure.suffix && <span className="lp-suffix">{figure.suffix}</span>}
-            </dt>
-            <dd>{figure.caption}</dd>
-          </motion.div>
-        ))}
-      </motion.dl>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------- chamada final
-
-function StartForm({ copy }: { copy: LandingCopy }) {
-  const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-
-  const submit = (e: FormEvent) => {
+  const startWithEmail = (e: FormEvent) => {
     e.preventDefault();
     navigate('/register', { state: { email: email.trim() } });
   };
 
   return (
-    <section className="lp-start" aria-labelledby="lp-start-title">
-      <motion.form onSubmit={submit} variants={stagger()} {...inView}>
-        <motion.h2 id="lp-start-title" className="lp-display lp-start-sentence" variants={rise}>
-          <span>{copy.cta.before}</span>{' '}
-          <span className="lp-start-line">
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={copy.cta.placeholder}
-              aria-label={copy.cta.placeholder}
-              autoComplete="email"
-            />{' '}
-            <motion.button
-              type="submit"
-              whileHover={{ y: -4 }}
-              whileTap={{ scale: 0.95 }}
-              transition={spring}
-            >
-              {copy.cta.submit}
-            </motion.button>
-          </span>
-        </motion.h2>
-        <motion.p className="lp-small" variants={rise}>
-          {copy.cta.after}
-        </motion.p>
-      </motion.form>
-    </section>
-  );
-}
+    <div className="lp">
+      <header className="lp-header">
+        <div className="lp-header-inner">
+          <Link to="/" className="lp-brand">
+            <ProductMark size={28} />
+            <span>{APP_NAME}</span>
+            <span className="lp-brand-issue">{pt ? 'EDIÇÃO #01' : 'ISSUE #01'}</span>
+          </Link>
 
-// ---------------------------------------------------------------- rodapé
+          <nav className="lp-nav-links" aria-label={APP_NAME}>
+            <a href="#paineis">{pt ? 'Recursos' : 'Features'}</a>
+            <a href="#temas">{pt ? 'Temas' : 'Themes'}</a>
+            <a href="#ao-vivo">{pt ? 'Na prática' : 'Live look'}</a>
+            <a href="#passos">{pt ? 'Como funciona' : 'How it works'}</a>
+          </nav>
 
-function Footer({
-  copy,
-  onTop,
-}: {
-  copy: LandingCopy;
-  onTop: (e: MouseEvent<HTMLAnchorElement>) => void;
-}) {
-  const { m } = useI18n();
-  const [local, domain] = SUPPORT_EMAIL.split('@');
-  return (
-    <footer className="lp-footer">
-      <div className="lp-footer-top">
-        <div>
-          {/* só o nome: o ícone é da cor do fundo */}
-          <p className="lp-footer-mark">{m.appName}</p>
-          <p>{copy.footer.about}</p>
-          {/* Sem LEGAL_OWNER, o responsável é o próprio produto: não repete o nome */}
-          {LEGAL_OWNER !== APP_NAME && <p>{copy.footer.madeBy.replace('{owner}', LEGAL_OWNER)}</p>}
+          <div className="lp-header-actions">
+            <Preferences />
+            <Link to="/login" className="button ghost">
+              {pt ? 'Entrar' : 'Sign in'}
+            </Link>
+            <Link to="/register" className="button primary">
+              {pt ? 'Criar sorteio' : 'Create an account'}
+            </Link>
+          </div>
         </div>
-        <a href="#lp-title" className="lp-link" onClick={onTop}>
-          {copy.footer.top}
-        </a>
-      </div>
-      <motion.div
-        className="lp-footer-contact"
-        initial={{ opacity: 0, y: 60 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.6 }}
-        transition={{ type: 'spring', bounce: 0, visualDuration: 0.9 }}
-      >
-        <h2 className="lp-sr">{copy.footer.contact}</h2>
-        <a href={`mailto:${SUPPORT_EMAIL}`}>
-          {local}
-          <wbr />@{domain}
-        </a>
-      </motion.div>
-      <div className="lp-footer-meta">
-        <nav aria-label={m.legal.nav}>
-          <Link to="/login">{copy.nav.signIn}</Link>
-          <Link to="/privacy">{m.legal.privacy}</Link>
-          <Link to="/terms">{m.legal.terms}</Link>
-        </nav>
-        <Preferences />
-        <p>
-          {copy.footer.place} · {new Date().getFullYear()}
-        </p>
-      </div>
-    </footer>
+      </header>
+
+      <main>
+        {/* HERO + 5 STARBURSTS */}
+        <section className="lp-hero">
+          <div className="lp-wrap">
+            <div className="lp-bursts" aria-hidden="true">
+              {bursts.map((b, i) => (
+                <div key={i} className={`lp-burst ${b.tone}`}>
+                  <svg viewBox="0 0 100 100">
+                    <path d={STARBURST_PATH} fill={b.fill} stroke="#111111" strokeWidth="3.2" />
+                  </svg>
+                  <span>
+                    <strong>{b.top}</strong>
+                    <small>{b.sub}</small>
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <h1 className="lp-hero-title">
+              {APP_NAME}:{' '}
+              {pt ? (
+                <>
+                  SEU AMIGO SECRETO QUE <span className="lp-sticker is-yellow">DÁ SHOW!</span>
+                </>
+              ) : (
+                <>
+                  SECRET SANTA THAT <span className="lp-sticker is-yellow">POPS!</span>
+                </>
+              )}
+            </h1>
+
+            <p className="lp-hero-sub">
+              {pt
+                ? 'Feito sob medida para Amigo Havaiana e Amigo Secreto no WhatsApp. Coloque nomes manuais, deixe cada pessoa clicar em "Sou eu!", colete a numeração do chinelo e sorteie com sigilo total.'
+                : 'Built for Amigo Havaiana and Secret Santa over WhatsApp. Add manual names, let everyone tap “That’s me!”, collect shoe sizes & gift tips, and run the draw with zero spoilers.'}
+            </p>
+
+            <div className="lp-hero-cta">
+              <Link to="/register" className="button primary">
+                <Icon name="gift" /> {pt ? 'Criar meu sorteio grátis' : 'Start my free draw'}
+              </Link>
+              <Link to="/login" className="button ghost">
+                {pt ? 'Já tenho conta · Entrar' : 'Sign in to my account'}
+              </Link>
+            </div>
+
+            {/* Papelzin interativo para testar no Hero */}
+            <div className="lp-demo-slip">
+              <div>
+                {demoOpened ? (
+                  <>
+                    <strong>
+                      {pt ? '🎉 VOCÊ TIROU: TIO CARLOS!' : '🎉 YOU DREW: UNCLE CARLOS!'}
+                    </strong>
+                    <span>
+                      {pt
+                        ? 'Havaiana 41/42 · Modelo Top · Azul marinho · Prefere lisa'
+                        : 'Havaianas 41/42 · Top model · Navy blue · Prefers plain'}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <strong>{pt ? 'PAPELZIN DOBRADO DE EXEMPLO' : 'SAMPLE FOLDED SLIP'}</strong>
+                    <span>
+                      {pt
+                        ? 'Clique ao lado para ver como cada amigo revela quem tirou.'
+                        : 'Tap on the right to preview how each friend reveals their match.'}
+                    </span>
+                  </>
+                )}
+              </div>
+              <button
+                type="button"
+                className={demoOpened ? 'ghost' : 'primary'}
+                onClick={() => setDemoOpened((v) => !v)}
+              >
+                <Icon name={demoOpened ? 'eyeOff' : 'gift'} />
+                {demoOpened ? (pt ? 'Esconder' : 'Hide') : pt ? 'Abrir papelzin!' : 'Open slip!'}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* FAIXA PRETA INCLINADA */}
+        <div className="lp-ribbon" aria-hidden="true">
+          <div className="lp-ribbon-track">
+            {ribbon.map((item) => (
+              <span key={item}>{item}</span>
+            ))}
+          </div>
+        </div>
+
+        {/* SEÇÃO 1: PAINÉIS QUE DÃO SHOW (3 + 1 como na referência) */}
+        <section id="paineis" className="lp-section">
+          <div className="lp-wrap">
+            <span className="lp-kicker">● {pt ? 'POR QUE PAPELZIN' : 'WHY PAPELZIN'}</span>
+            <h2 className="lp-h2">
+              {pt ? (
+                <>
+                  PAINÉIS QUE <span className="lp-sticker is-yellow">DÃO SHOW!</span>
+                </>
+              ) : (
+                <>
+                  PANELS THAT <span className="lp-sticker is-yellow">POP!</span>
+                </>
+              )}
+            </h2>
+            <p className="lp-section-sub">
+              {pt
+                ? 'Sem planilhas, sem papelzinho perdido e sem obrigar sua família inteira a decorar senha.'
+                : 'No spreadsheets, no lost paper slips, and no forcing the whole family to remember passwords.'}
+            </p>
+
+            <div className="lp-panels-3">
+              <article className="lp-panel is-pink">
+                <div className="lp-panel-head">
+                  <span className="lp-sound">ZOOM!</span>
+                  <span className="lp-panel-num">{pt ? 'PAINEL 1' : 'PANEL 1'}</span>
+                </div>
+                <h3>{pt ? 'NOMES MANUAIS + "SOU EU!"' : 'MANUAL NAMES + “THAT’S ME!”'}</h3>
+                <p>
+                  {pt
+                    ? 'Cole a lista do grupo de uma vez. Cada pessoa abre o link no WhatsApp, clica em "Sou eu!" no próprio nome e você aprova em 1 clique.'
+                    : 'Paste your whole list at once. Everyone opens the link, taps “That’s me!” on their name, and you approve in 1 click.'}
+                </p>
+                <div className="lp-panel-foot">
+                  <span>{pt ? 'WHATSAPP PRONTO' : 'WHATSAPP READY'}</span>
+                  <span>{pt ? 'LINK INDIVIDUAL OU GRUPO' : 'GROUP OR PERSONAL LINK'}</span>
+                </div>
+              </article>
+
+              <article className="lp-panel is-cyan">
+                <div className="lp-panel-head">
+                  <span className="lp-sound">CLINK!</span>
+                  <span className="lp-panel-num">{pt ? 'PAINEL 2' : 'PANEL 2'}</span>
+                </div>
+                <h3>
+                  {pt ? 'NUMERAÇÃO DA HAVAIANA NA FICHA' : 'HAVAIANAS SIZE RIGHT ON THE SLIP'}
+                </h3>
+                <p>
+                  {pt
+                    ? 'Seletor rápido do 33/34 ao 45/46, modelo preferido (Top, Slim, Slide), cores favoritas e o que evitar — sempre atualizado para quem te tirou.'
+                    : 'Quick 33/34–45/46 size chips, preferred style, favorite colors and notes — always up to date for your secret friend.'}
+                </p>
+                <div className="lp-panel-foot">
+                  <span>{pt ? 'PRESET HAVAIANA' : 'HAVAIANAS PRESET'}</span>
+                  <span>{pt ? 'AVISO ANTES DO SORTEIO' : 'PRE-DRAW CHECK'}</span>
+                </div>
+              </article>
+
+              <article className="lp-panel is-yellow">
+                <div className="lp-panel-head">
+                  <span className="lp-sound">HELLO!</span>
+                  <span className="lp-panel-num">{pt ? 'PAINEL 3' : 'PANEL 3'}</span>
+                </div>
+                <h3>{pt ? 'COM CONTA OU SEM CADASTRO' : 'WITH ACCOUNT OR GUEST LINK'}</h3>
+                <p>
+                  {pt
+                    ? 'Quem quiser entra com e-mail ou Google. Quem preferir usa o link pessoal sem cadastro + PIN de 4 dígitos e aviso amigável para salvar o e-mail.'
+                    : 'Sign in with email or Google, or jump straight in with a personal guest link + optional 4-digit PIN and easy email linking.'}
+                </p>
+                <div className="lp-panel-foot">
+                  <span>{pt ? 'MODO HÍBRIDO' : 'HYBRID ACCESS'}</span>
+                  <span>{pt ? 'PIN OPCIONAL' : 'OPTIONAL PIN'}</span>
+                </div>
+              </article>
+            </div>
+
+            <article className="lp-panel-wide">
+              <div>
+                <div className="lp-panel-head" style={{ marginBottom: 8 }}>
+                  <span className="lp-sound" style={{ color: '#2da9ff' }}>
+                    {pt ? 'SIGILO!' : 'SECRET!'}
+                  </span>
+                  <span className="lp-panel-num">{pt ? 'PAINEL 4' : 'PANEL 4'}</span>
+                </div>
+                <h3 style={{ margin: '0 0 8px', fontFamily: 'var(--font-display)', fontSize: 16 }}>
+                  {pt
+                    ? 'NEM O ORGANIZADOR VÊ QUEM TIROU QUEM'
+                    : 'NOT EVEN THE ORGANIZER SEES OTHER MATCHES'}
+                </h3>
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
+                  {pt
+                    ? 'Você cria o evento, bloqueia casais ou irmãos que não podem se tirar e acompanha quem já abriu o papelzin — participando da festa sem nenhum spoiler.'
+                    : 'Organize the group, block couples or siblings from drawing each other, and track who has opened their slip — without spoiling your own game.'}
+                </p>
+              </div>
+              <div className="lp-wide-bars">
+                <div className="lp-wide-bar">
+                  <span>{pt ? 'Bloqueio de casais e irmãos' : 'Couple & sibling exclusions'}</span>
+                  <Badge tone="success">{pt ? 'Garantido' : 'Guaranteed'}</Badge>
+                </div>
+                <div className="lp-wide-bar">
+                  <span>
+                    {pt ? 'Cartão Mostrar / Esconder anti-curioso' : 'Anti-spoiler show/hide card'}
+                  </span>
+                  <Badge tone="warning">{pt ? 'Sem spoiler' : 'Spoiler-free'}</Badge>
+                </div>
+                <div className="lp-wide-bar">
+                  <span>
+                    {pt ? 'Perguntas anônimas direto no grupo' : 'Built-in anonymous Q&A'}
+                  </span>
+                  <Badge tone="accent">{pt ? '100% secreto' : '100% secret'}</Badge>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        {/* SEÇÃO 2: CAPAS DE HQ — ESCOLHA SEU TEMA */}
+        <section id="temas" className="lp-section">
+          <div className="lp-wrap">
+            <span className="lp-kicker">● {pt ? 'ESCOLHA SUA EDIÇÃO' : 'CHOOSE YOUR ISSUE'}</span>
+            <h2 className="lp-h2">
+              {pt ? (
+                <>
+                  CAPAS DE HQ, <span className="lp-sticker is-pink">TEMAS PRONTOS</span>
+                </>
+              ) : (
+                <>
+                  COMIC COVERS, <span className="lp-sticker is-pink">READY THEMES</span>
+                </>
+              )}
+            </h2>
+            <p className="lp-section-sub">
+              {pt
+                ? 'Cada tema já configura automaticamente os campos ideais para o presente do seu grupo.'
+                : 'Every theme pre-configures the exact gift fields your group needs.'}
+            </p>
+
+            <div className="lp-covers">
+              {/* CAPA 1: AMARELA */}
+              <article className="lp-cover is-yellow">
+                <div className="lp-cover-top">
+                  <span>PAPELZIN COMICS</span>
+                  <span>{pt ? 'EDIÇÃO #01' : 'ISSUE #01'}</span>
+                </div>
+                <div className="lp-cover-hero">
+                  <div className="lp-cover-meta-row">
+                    <span className="lp-cover-mini-pill">{pt ? 'TRADIÇÃO' : 'CLASSIC'}</span>
+                    <span className="lp-cover-badge">{pt ? 'NATAL' : 'XMAS'}</span>
+                  </div>
+                  <h3 className="lp-cover-title">{pt ? 'CLÁSSICO' : 'CLASSIC'}</h3>
+                </div>
+                <div className="lp-cover-body">
+                  <div className="lp-cover-box">
+                    {pt ? 'LISTA DE DESEJOS + LINKS' : 'WISHLIST + LINKS'}
+                  </div>
+                  <ul className="lp-cover-list">
+                    <li>{pt ? 'Sugestões livres de presente' : 'Open gift suggestions'}</li>
+                    <li>{pt ? 'Tamanho de roupa e calçado' : 'Clothing & shoe size'}</li>
+                    <li>{pt ? 'Faixa de valor sugerida' : 'Suggested budget range'}</li>
+                  </ul>
+                  <Link to="/register" className="button ss-cyan-btn">
+                    {pt ? 'Criar Clássico' : 'Start Classic'}
+                  </Link>
+                </div>
+              </article>
+
+              {/* CAPA 2: ROSA (DESTAQUE AMIGO HAVAIANA!) */}
+              <article className="lp-cover is-pink is-featured">
+                <div className="lp-cover-top">
+                  <span>PAPELZIN COMICS</span>
+                  <span>{pt ? 'FAVORITO' : 'POPULAR'}</span>
+                </div>
+                <div className="lp-cover-hero">
+                  <div className="lp-cover-meta-row">
+                    <span className="lp-cover-mini-pill">
+                      {pt ? 'EDIÇÃO ESPECIAL' : 'SPECIAL ISSUE'}
+                    </span>
+                    <span className="lp-cover-badge">33/34–45/46</span>
+                  </div>
+                  <h3 className="lp-cover-title">HAVAIANA</h3>
+                </div>
+                <div className="lp-cover-body">
+                  <div className="lp-cover-box">
+                    {pt ? 'NUMERAÇÃO OBRIGATÓRIA' : 'SHOE SIZE BUILT IN'}
+                  </div>
+                  <ul className="lp-cover-list">
+                    <li>
+                      {pt ? 'Chips clicáveis do 33/34 ao 45/46' : 'Clickable 33/34–45/46 chips'}
+                    </li>
+                    <li>
+                      {pt
+                        ? 'Modelo: Slim, Top, Slide, Tradicional'
+                        : 'Model: Slim, Top, Slide, Classic'}
+                    </li>
+                    <li>{pt ? 'Cores favoritas e cores a evitar' : 'Favorite & avoid colors'}</li>
+                  </ul>
+                  <Link to="/register" className="button primary">
+                    {pt ? 'Criar Amigo Havaiana' : 'Start Amigo Havaiana'}
+                  </Link>
+                </div>
+              </article>
+
+              {/* CAPA 3: CIANO */}
+              <article className="lp-cover is-cyan">
+                <div className="lp-cover-top">
+                  <span>PAPELZIN COMICS</span>
+                  <span>{pt ? 'EDIÇÃO #03' : 'ISSUE #03'}</span>
+                </div>
+                <div className="lp-cover-hero">
+                  <div className="lp-cover-meta-row">
+                    <span className="lp-cover-mini-pill">{pt ? 'DO SEU JEITO' : 'YOUR WAY'}</span>
+                    <span className="lp-cover-badge">{pt ? 'LIVRE' : 'CUSTOM'}</span>
+                  </div>
+                  <h3 className="lp-cover-title">{pt ? 'CHOCO & +' : 'CUSTOM'}</h3>
+                </div>
+                <div className="lp-cover-body">
+                  <div className="lp-cover-box">
+                    {pt ? 'CHOCOLATE, CANECA, LIVRO' : 'CHOCOLATE, MUG, BOOK'}
+                  </div>
+                  <ul className="lp-cover-list">
+                    <li>{pt ? 'Escolha cada campo da ficha' : 'Toggle any gift field'}</li>
+                    <li>{pt ? 'Marque o que é obrigatório' : 'Set required fields'}</li>
+                    <li>
+                      {pt ? 'Ideal para firma, amigos e família' : 'Great for office & family'}
+                    </li>
+                  </ul>
+                  <Link to="/register" className="button ss-cyan-btn">
+                    {pt ? 'Personalizar tema' : 'Customize theme'}
+                  </Link>
+                </div>
+              </article>
+            </div>
+
+            {/* FAIXA AMARELA HALFTONE (CHIPS DE NUMERAÇÃO) */}
+            <div className="lp-yellow-strip">
+              <div className="lp-yellow-strip-head">
+                <div>
+                  <span className="lp-kicker">● {pt ? 'AMIGO HAVAIANA' : 'AMIGO HAVAIANA'}</span>
+                  <h3>
+                    {pt
+                      ? 'DO 33/34 AO 45/46. NINGUÉM ERRA O NÚMERO.'
+                      : 'FROM 33/34 TO 45/46. ZERO WRONG SIZES.'}
+                  </h3>
+                </div>
+                <p>
+                  {pt
+                    ? 'Cada participante toca no número e no modelo preferido direto pelo celular — o organizador até vê se falta alguém preencher antes de sortear.'
+                    : 'Every participant taps their size and preferred model on mobile — and the organizer gets a warning if anyone is still missing before the draw.'}
+                </p>
+              </div>
+              <div className="lp-bubbles">
+                {HAVAIANAS_CHIPS.map((chip) => (
+                  <span key={chip} className="lp-bubble">
+                    <span className="lp-bubble-dot" aria-hidden="true" />
+                    {chip}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SEÇÃO 3: AO VIVO (2 PAINÉIS LADO A LADO) */}
+        <section id="ao-vivo" className="lp-section">
+          <div className="lp-wrap">
+            <span className="lp-kicker">● {pt ? 'TUDO SOB CONTROLE' : 'LIVE OVERVIEW'}</span>
+            <h2 className="lp-h2">
+              {pt ? (
+                <>
+                  TUDO ORGANIZADO, <span className="lp-sticker is-cyan">AO VIVO</span>
+                </>
+              ) : (
+                <>
+                  EVERY SLIP, <span className="lp-sticker is-cyan">DRAWN LIVE</span>
+                </>
+              )}
+            </h2>
+            <p className="lp-section-sub">
+              {pt
+                ? 'Acompanhe quem confirmou o "Sou eu!", quem já colocou o número da Havaiana e troque perguntas anônimas sem sair do grupo.'
+                : 'Track who confirmed “That’s me!”, who filled in their shoe size, and exchange anonymous questions right inside the group.'}
+            </p>
+
+            <div className="lp-live-grid">
+              <div className="lp-live-card">
+                <div className="lp-live-head">
+                  <strong>● {pt ? 'LISTA DO GRUPO' : 'GROUP ROSTER'}</strong>
+                  <Badge tone="accent">{pt ? 'AO VIVO' : 'LIVE'}</Badge>
+                </div>
+                <ul className="lp-live-list">
+                  <li>
+                    <span>
+                      <strong>Tio Carlos</strong> · {pt ? 'Sem cadastro + PIN' : 'Guest + PIN'}
+                    </span>
+                    <Badge tone="success">41/42 · ✔</Badge>
+                  </li>
+                  <li>
+                    <span>
+                      <strong>Ana Clara</strong> · {pt ? 'Com conta' : 'Account'}
+                    </span>
+                    <Badge tone="success">37/38 · ✔</Badge>
+                  </li>
+                  <li>
+                    <span>
+                      <strong>João Pedro</strong> ·{' '}
+                      {pt ? 'Clicou "Sou eu!"' : 'Tapped “That’s me!”'}
+                    </span>
+                    <Badge tone="warning">{pt ? 'Aprovar' : 'Approve'}</Badge>
+                  </li>
+                  <li>
+                    <span>
+                      <strong>Prima Bia</strong> · {pt ? 'Já comprou o presente' : 'Gift bought'}
+                    </span>
+                    <Badge tone="accent">{pt ? 'Já revelou' : 'Revealed'}</Badge>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="lp-live-card">
+                <div className="lp-live-head">
+                  <strong>● {pt ? 'PERGUNTAS ANÔNIMAS' : 'ANONYMOUS Q&A'}</strong>
+                  <Badge>{pt ? 'SECRETO' : 'SECRET'}</Badge>
+                </div>
+                <div className="lp-qa-preview">
+                  <div className="lp-qa-preview-item">
+                    <strong>
+                      {pt
+                        ? '“Você prefere Havaiana lisa ou com estampa?”'
+                        : '“Do you prefer plain or patterned Havaianas?”'}
+                    </strong>
+                    <span className="muted">
+                      →{' '}
+                      {pt
+                        ? '“Prefiro lisa! Azul marinho ou preta não tem erro.”'
+                        : '“Plain! Navy blue or black never fails.”'}
+                    </span>
+                  </div>
+                  <div className="lp-qa-preview-item">
+                    <strong>
+                      {pt
+                        ? '“Usa correia fina (Slim) ou tradicional?”'
+                        : '“Do you prefer Slim or Traditional straps?”'}
+                    </strong>
+                    <span className="muted">
+                      → {pt ? '“Slim! 37/38 certinho.”' : '“Slim! Size 37/38 fits great.”'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SEÇÃO 4: TRÊS PAINÉIS ATÉ SEU PRIMEIRO SORTEIO */}
+        <section id="passos" className="lp-section">
+          <div className="lp-wrap">
+            <span className="lp-kicker">● {pt ? 'PASSO A PASSO' : 'THE STORY SO FAR'}</span>
+            <h2 className="lp-h2">
+              {pt ? (
+                <>
+                  TRÊS PAINÉIS ATÉ <span className="lp-sticker is-yellow">SEU SORTEIO</span>
+                </>
+              ) : (
+                <>
+                  THREE PANELS TO <span className="lp-sticker is-yellow">YOUR FIRST DRAW</span>
+                </>
+              )}
+            </h2>
+
+            <div className="lp-steps">
+              <article className="lp-step">
+                <span className="lp-step-num">1</span>
+                <h3>{pt ? 'CRIE E COLOQUE OS NOMES' : 'CREATE & ADD NAMES'}</h3>
+                <p>
+                  {pt
+                    ? 'Escolha o tema Amigo Havaiana (ou outro), cole os nomes manuais e defina restrições de casais se precisar.'
+                    : 'Pick Amigo Havaiana (or any theme), paste manual names, and add couple exclusions if needed.'}
+                </p>
+              </article>
+
+              <article className="lp-step">
+                <span className="lp-step-num">2</span>
+                <h3>{pt ? 'COMPARTILHE NO WHATSAPP' : 'SHARE ON WHATSAPP'}</h3>
+                <p>
+                  {pt
+                    ? 'Mande o link geral ("Sou eu!") ou o link pessoal de cada participante — funciona com conta ou sem cadastro.'
+                    : 'Share the group link (“That’s me!”) or each person’s personal link — works with or without an account.'}
+                </p>
+              </article>
+
+              <article className="lp-step">
+                <span className="lp-step-num">3</span>
+                <h3>{pt ? 'SORTEIE E REVELE!' : 'DRAW & REVEAL!'}</h3>
+                <p>
+                  {pt
+                    ? 'Dispare o sorteio com 1 clique. Cada pessoa abre seu papelzin, vê a numeração da Havaiana e manda perguntas anônimas.'
+                    : 'Run the draw in 1 click. Everyone opens their slip, sees their match’s shoe size, and asks anonymous questions.'}
+                </p>
+              </article>
+            </div>
+
+            {/* CTA FINAL COM E-MAIL */}
+            <div className="lp-final-cta">
+              <h2>{pt ? 'BORA ORGANIZAR SEU AMIGO HAVAIANA?' : 'READY FOR YOUR NEXT DRAW?'}</h2>
+              <p>
+                {pt
+                  ? 'Crie sua conta grátis em segundos e já monte seu primeiro grupo do Papelzin.'
+                  : 'Create your free account in seconds and launch your first Papelzin group.'}
+              </p>
+              <form className="lp-final-form" onSubmit={startWithEmail}>
+                <input
+                  type="email"
+                  aria-label={pt ? 'seu e-mail' : 'your email'}
+                  placeholder={pt ? 'seu@email.com' : 'you@example.com'}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+                <button type="submit">{pt ? 'Começar agora' : 'Start now'}</button>
+              </form>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="lp-footer">
+        <div className="lp-footer-inner">
+          <span className="lp-brand" style={{ fontSize: 15 }}>
+            <ProductMark size={20} />
+            {APP_NAME}
+          </span>
+          <div className="lp-footer-links">
+            <Link to="/privacy">{pt ? 'Privacidade' : 'Privacy'}</Link>
+            <Link to="/terms">{pt ? 'Termos' : 'Terms'}</Link>
+            <Link to="/login">{pt ? 'Entrar' : 'Sign in'}</Link>
+          </div>
+        </div>
+      </footer>
+    </div>
   );
-}
-
-// ---------------------------------------------------------------- utilidades
-
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(
-    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
-  );
-  useEffect(() => {
-    const query = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!query) return;
-    const update = () => setReduced(query.matches);
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
-  return reduced;
-}
-
-/** A seção que está no meio da tela agora (para marcar o link do menu). */
-function useActiveSection(root: React.RefObject<HTMLDivElement | null>, ids: string[]) {
-  const [active, setActive] = useState<string | null>(null);
-  useEffect(() => {
-    const el = root.current;
-    if (!el || !('IntersectionObserver' in window)) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) if (entry.isIntersecting) setActive(entry.target.id);
-      },
-      // uma faixa no meio da tela: a seção que passa por ela é a atual
-      { rootMargin: '-45% 0px -50% 0px' },
-    );
-    ids.forEach((id) => {
-      const section = el.querySelector(`#${id}`);
-      if (section) io.observe(section);
-    });
-    const hero = el.querySelector('.lp-hero');
-    const top = new IntersectionObserver(([entry]) => entry?.isIntersecting && setActive(null), {
-      rootMargin: '-45% 0px -50% 0px',
-    });
-    if (hero) top.observe(hero);
-    return () => {
-      io.disconnect();
-      top.disconnect();
-    };
-  }, [root, ids]);
-  return active;
 }

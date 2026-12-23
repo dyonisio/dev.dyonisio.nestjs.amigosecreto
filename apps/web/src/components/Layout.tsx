@@ -38,10 +38,16 @@ export function AppLayout() {
 
   const all: { label: string; items: NavEntry[] }[] = [
     {
-      label: m.nav.groupAccount,
+      label: m.appName,
       items: [
         { to: '/dashboard', label: m.nav.home, icon: 'home' },
         { to: '/groups', label: m.nav.groups, icon: 'gift' },
+        { to: '/groups/new', label: m.secretSanta.newGroup, icon: 'plus' },
+      ],
+    },
+    {
+      label: m.nav.groupAccount,
+      items: [
         { to: '/account', label: m.nav.account, icon: 'user' },
         { to: '/account/security', label: m.nav.security, icon: 'shield' },
         { to: '/account/privacy', label: m.nav.privacy, icon: 'lock' },
@@ -94,8 +100,8 @@ export function AppLayout() {
                 <NavLink
                   key={i.to}
                   to={i.to}
-                  // /account não acende em /account/security; /admin/users acende no detalhe
-                  end={i.to === '/account'}
+                  // /account e /groups não acendem nos filhos específicos
+                  end={i.to === '/account' || i.to === '/groups'}
                   className="nav-item"
                 >
                   <Icon name={i.icon} />
@@ -148,6 +154,9 @@ export function AppLayout() {
           )}
         </div>
         <div className="topbar-actions">
+          <Link to="/groups/new" className="button primary hide-sm">
+            <Icon name="plus" /> {m.secretSanta.newGroup}
+          </Link>
           <Preferences />
         </div>
       </header>
