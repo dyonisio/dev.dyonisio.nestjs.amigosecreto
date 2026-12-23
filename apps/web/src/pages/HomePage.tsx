@@ -26,7 +26,7 @@ export function HomePage() {
 
   const pt = lang === 'pt-BR';
   const list = groupsQuery.data ?? [];
-  const pendingClaims = list.reduce((sum, g) => sum + (g.isOwner ? g.pendingClaimCount : 0), 0);
+  const totalParticipants = list.reduce((sum, g) => sum + g.participantCount, 0);
   const readyToReveal = list.filter(
     (g) => g.status !== 'open' && g.myParticipantId && !g.myRevealed,
   ).length;
@@ -103,8 +103,8 @@ export function HomePage() {
           <div className="ss-kpi-value">{groupsQuery.data ? list.length : '—'}</div>
         </div>
         <div className="ss-kpi is-pink">
-          <div className="ss-kpi-label">{pt ? 'Aprovar "Sou eu!"' : 'Pending “That’s me!”'}</div>
-          <div className="ss-kpi-value">{groupsQuery.data ? pendingClaims : '—'}</div>
+          <div className="ss-kpi-label">{pt ? 'Participantes' : 'Participants'}</div>
+          <div className="ss-kpi-value">{groupsQuery.data ? totalParticipants : '—'}</div>
         </div>
         <div className="ss-kpi is-cyan">
           <div className="ss-kpi-label">{pt ? 'Papelzins para abrir' : 'Slips ready to open'}</div>

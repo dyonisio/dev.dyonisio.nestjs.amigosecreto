@@ -2625,6 +2625,37 @@ a.plain:hover .row-title {
   background: color-mix(in srgb, var(--comic-cyan) 85%, #ffffff);
 }
 
+.ss-family-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.ss-family-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.ss-family-head strong {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.ss-claimed-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 @media (max-width: 640px) {
   .ss-public-card {
     padding: 18px;

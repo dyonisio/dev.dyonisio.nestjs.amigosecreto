@@ -388,6 +388,26 @@ export class CreateExclusionDto {
   bidirectional?: boolean;
 }
 
+export class SaveFamilyGroupDto {
+  @ApiProperty({ example: 'Família Mateus', maxLength: 80 })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80, { message: i18nValidationMessage() })
+  name: string;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'Participant IDs belonging to this family group (members will not draw each other)',
+  })
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(50)
+  @IsUUID(undefined, { each: true, message: i18nValidationMessage() })
+  participantIds: string[];
+}
+
 export class DrawGroupDto {
   @ApiPropertyOptional({
     default: false,

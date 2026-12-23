@@ -9,7 +9,12 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
-import type { GiftFieldConfig, SecretSantaStatus, SecretSantaTheme } from '../secret-santa.types';
+import type {
+  FamilyGroup,
+  GiftFieldConfig,
+  SecretSantaStatus,
+  SecretSantaTheme,
+} from '../secret-santa.types';
 
 /** Grupo/evento de Amigo Secreto (ou Amigo Havaiana, Amigo Chocolate, etc.). */
 @Entity({ name: 'secret_santa_groups' })
@@ -65,6 +70,10 @@ export class SecretSantaGroup {
   /** Campos de presente habilitados e obrigatórios neste grupo. */
   @Column({ type: 'simple-json' })
   giftFields: GiftFieldConfig[];
+
+  /** Grupos familiares salvos (integrantes do mesmo grupo não se tiram entre si). */
+  @Column({ type: 'simple-json', nullable: true })
+  familyGroups: FamilyGroup[] | null;
 
   @Column({ type: Date, nullable: true })
   drawnAt: Date | null;

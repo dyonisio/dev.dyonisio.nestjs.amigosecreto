@@ -9,13 +9,16 @@ Documentação do módulo `secret-santa` (`apps/api/src/secret-santa/` e `apps/w
   - O organizador configura data, local, faixa de valor sugerida, auto-inscrição (`allowSelfJoin`) e aviso de presente pendente (`requireGiftInfo`).
 - **Participantes manuais + modo híbrido (com conta ou sem cadastro)**:
   - O organizador adiciona participantes individualmente ou em lote (colando uma lista de nomes).
-  - **Link geral do grupo (`/c/:inviteCode`)**: quem abre pode clicar em **"Sou eu!"** em um nome manual livre (com conta ou sem cadastro) ou se inscrever se `allowSelfJoin` estiver ativo.
-    - Se a pessoa entrar logada com o mesmo e-mail cadastrado pelo organizador, o vínculo é aprovado na hora; caso contrário, fica pendente até o organizador aprovar com 1 clique.
-  - **Link pessoal (`/p/:token`)**: gerado automaticamente para participantes manuais (enviável direto pelo WhatsApp).
+  - **Link geral do grupo (`/c/:inviteCode`)**: quem abre pode clicar em **"Sou eu!"** em um nome manual livre (com conta ou sem cadastro) e **entra na hora** (sem aprovação), ou se inscrever se `allowSelfJoin` estiver ativo.
+    - O acesso fica salvo no navegador do celular para voltar em 1 clique caso reabra o link do grupo, e a página exibe quem já confirmou para ninguém achar que o nome sumiu.
+    - Se alguém clicar no nome errado por engano, o organizador tem o botão **"Liberar nome"** em 1 clique.
+  - **Link pessoal (`/p/:token`)**: gerado automaticamente para participantes manuais e sempre acessível para o organizador reenviar pelo WhatsApp se a pessoa fechar a aba.
     - Permite preencher a numeração da Havaiana/presente, definir um **PIN opcional de 4–6 dígitos**, clicar em **"Sortear meu amigo!"** e usar **perguntas anônimas** sem precisar criar conta.
     - Exibe um banner convidando quem está sem cadastro a **vincular seu e-mail / conta** para não perder o acesso e receber notificações por e-mail.
+- **Grupos familiares e restrições**:
+  - O organizador pode salvar **grupos familiares** (`familyGroups` em `secret_santa_groups`, ex.: *"Família Mateus"*, *"Casa da Vó"*) para que ninguém da mesma família se tire entre si, além de restrições individuais (`secret_santa_exclusions`).
 - **Motor de sorteio e sigilo**:
-  - `draw-engine.ts` resolve um *derangement* válido respeitando todas as restrições (`secret_santa_exclusions`) usando backtracking aleatorizado com heurística MRV.
+  - `draw-engine.ts` resolve um *derangement* válido respeitando todas as restrições (`secret_santa_exclusions` + todos os pares de cada grupo familiar) usando backtracking aleatorizado com heurística MRV.
   - Nenhum endpoint de listagem ou gestão expõe `assignedToId`: nem o organizador vê quem tirou quem (apenas quem já revelou e quantos presentes foram comprados).
   - Cada participante clica em **"Sortear meu amigo!"** (`POST .../reveal`) para abrir o papelzin com toggle de **Mostrar/Esconder** anti-spoiler.
 - **Perguntas anônimas (`secret_santa_questions`)**:
@@ -28,7 +31,7 @@ Documentação do módulo `secret-santa` (`apps/api/src/secret-santa/` e `apps/w
 - `secret_santa_exclusions`
 - `secret_santa_questions`
 
-Migration: `apps/api/src/database/migrations/1762300000000-AddSecretSanta.ts`.
+Migrations: `apps/api/src/database/migrations/1762300000000-AddSecretSanta.ts` e `apps/api/src/database/migrations/1762400000000-AddSecretSantaFamilyGroups.ts`.
 
 ## E-mails
 

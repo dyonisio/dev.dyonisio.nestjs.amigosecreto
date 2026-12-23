@@ -6684,9 +6684,9 @@
         ]
       }
     },
-    "/api/v1/secret-santa/groups/{id}/participants/{pid}/approve-claim": {
+    "/api/v1/secret-santa/groups/{id}/participants/{pid}/release-claim": {
       "post": {
-        "operationId": "SecretSantaController_approveClaim_v1",
+        "operationId": "SecretSantaController_releaseClaim_v1",
         "parameters": [
           {
             "name": "id",
@@ -6730,16 +6730,6 @@
               }
             }
           },
-          "400": {
-            "description": "No pending claim",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Missing, invalid or expired token, or the session was ended",
             "content": {
@@ -6779,26 +6769,18 @@
             "bearer": []
           }
         ],
-        "summary": "Approve a pending \"That is me!\" claim request (organizer only)",
+        "summary": "Release a claimed participant name back to unclaimed and rotate link (organizer only)",
         "tags": [
           "Secret Santa"
         ]
       }
     },
-    "/api/v1/secret-santa/groups/{id}/participants/{pid}/reject-claim": {
+    "/api/v1/secret-santa/groups/{id}/families": {
       "post": {
-        "operationId": "SecretSantaController_rejectClaim_v1",
+        "operationId": "SecretSantaController_addFamilyGroup_v1",
         "parameters": [
           {
             "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "pid",
             "required": true,
             "in": "path",
             "schema": {
@@ -6820,19 +6802,32 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFamilyGroupDto"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ParticipantSummaryDto"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FamilyGroupDto"
+                  }
                 }
               }
             }
           },
           "400": {
-            "description": "No pending claim",
+            "description": "Invalid family group",
             "content": {
               "application/json": {
                 "schema": {
@@ -6880,7 +6875,203 @@
             "bearer": []
           }
         ],
-        "summary": "Reject a pending \"That is me!\" claim request (organizer only)",
+        "summary": "Save a family group so its members never draw each other (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/families/{fid}": {
+      "patch": {
+        "operationId": "SecretSantaController_updateFamilyGroup_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFamilyGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FamilyGroupDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid family group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Family not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a saved family group (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      },
+      "delete": {
+        "operationId": "SecretSantaController_removeFamilyGroup_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Family not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a saved family group (organizer only)",
         "tags": [
           "Secret Santa"
         ]
@@ -7822,7 +8013,7 @@
           }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
@@ -11689,6 +11880,50 @@
           "excludedParticipantName"
         ]
       },
+      "FamilyGroupMemberDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName"
+        ]
+      },
+      "FamilyGroupDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "participantIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FamilyGroupMemberDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "participantIds",
+          "members"
+        ]
+      },
       "AssignedTargetDto": {
         "type": "object",
         "properties": {
@@ -11880,6 +12115,12 @@
               "$ref": "#/components/schemas/ExclusionDto"
             }
           },
+          "familyGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FamilyGroupDto"
+            }
+          },
           "myParticipant": {
             "nullable": true,
             "type": "object",
@@ -11914,6 +12155,7 @@
           "giftBoughtCount",
           "participants",
           "exclusions",
+          "familyGroups",
           "myParticipant",
           "createdAt"
         ]
@@ -12125,6 +12367,27 @@
           "token",
           "hasAccount",
           "hasPin"
+        ]
+      },
+      "SaveFamilyGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Família Mateus",
+            "maxLength": 80
+          },
+          "participantIds": {
+            "description": "Participant IDs belonging to this family group (members will not draw each other)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "participantIds"
         ]
       },
       "CreateExclusionDto": {
@@ -12412,6 +12675,12 @@
               "$ref": "#/components/schemas/PublicUnclaimedParticipantDto"
             }
           },
+          "claimedParticipants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicUnclaimedParticipantDto"
+            }
+          },
           "totalParticipants": {
             "type": "number"
           }
@@ -12429,6 +12698,7 @@
           "allowSelfJoin",
           "giftFields",
           "unclaimedParticipants",
+          "claimedParticipants",
           "totalParticipants"
         ]
       },

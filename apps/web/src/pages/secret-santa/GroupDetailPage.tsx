@@ -61,7 +61,12 @@ export function GroupDetailPage() {
   const [newEmail, setNewEmail] = useState('');
   const [batchNames, setBatchNames] = useState('');
 
-  // Restrições
+  // Grupos familiares
+  const [editingFamilyId, setEditingFamilyId] = useState<string | null>(null);
+  const [familyName, setFamilyName] = useState('');
+  const [familyMembers, setFamilyMembers] = useState<string[]>([]);
+
+  // Restrições individuais
   const [exA, setExA] = useState('');
   const [exB, setExB] = useState('');
   const [exBidi, setExBidi] = useState(true);
@@ -101,8 +106,6 @@ export function GroupDetailPage() {
       </>
     );
   }
-
-  const pendingClaims = group.participants.filter((p) => p.claimStatus === 'pending');
 
   const updateMyParticipant = (next: GroupDetail['myParticipant']) => {
     groupQuery.setData((prev) => (prev ? { ...prev, myParticipant: next } : prev));
@@ -273,6 +276,52 @@ export function GroupDetailPage() {
     ...group.participants.map((p) => ({ value: p.id, label: p.displayName })),
   ];
 
+  const familyGroups = group.familyGroups ?? [];
+  const familiesByParticipant = new Map<string, string[]>();
+  for (const fam of familyGroups) {
+    for (const pid of fam.participantIds) {
+      const list = familiesByParticipant.get(pid) ?? [];
+      list.push(fam.name);
+      familiesByParticipant.set(pid, list);
+    }
+  }
+
+  const toggleFamilyMember = (pid: string) => {
+    setFamilyMembers((prev) =>
+      prev.includes(pid) ? prev.filter((item) => item !== pid) : [...prev, pid],
+    );
+  };
+
+  const resetFamilyForm = () => {
+    setEditingFamilyId(null);
+    setFamilyName('');
+    setFamilyMembers([]);
+  };
+
+  const handleSaveFamily = (e: FormEvent) => {
+    e.preventDefault();
+    if (!familyName.trim() || familyMembers.length < 2) return;
+    setNotice(null);
+    void action.run(async () => {
+      if (editingFamilyId) {
+        const { error } = await api.PATCH('/api/v1/secret-santa/groups/{id}/families/{fid}', {
+          params: { path: { id: group.id, fid: editingFamilyId } },
+          body: { name: familyName.trim(), participantIds: familyMembers },
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await api.POST('/api/v1/secret-santa/groups/{id}/families', {
+          params: { path: { id: group.id } },
+          body: { name: familyName.trim(), participantIds: familyMembers },
+        });
+        if (error) throw error;
+      }
+      resetFamilyForm();
+      setNotice(m.secretSanta.manage.familySaved);
+      groupQuery.reload();
+    });
+  };
+
   return (
     <>
       <PageHeader
@@ -353,7 +402,6 @@ export function GroupDetailPage() {
           onClick={() => setTab('manage')}
         >
           {m.secretSanta.tabs.manage}
-          {pendingClaims.length > 0 && group.isOwner ? ` (${pendingClaims.length})` : ''}
         </button>
       </nav>
 
@@ -459,62 +507,6 @@ export function GroupDetailPage() {
                   <Icon name="share" /> {m.secretSanta.manage.shareWhatsapp}
                 </a>
               </div>
-            </section>
-          )}
-
-          {group.isOwner && pendingClaims.length > 0 && (
-            <section className="ss-banner">
-              <h3>{m.secretSanta.manage.pendingClaimsTitle}</h3>
-              <ul className="rows">
-                {pendingClaims.map((p) => (
-                  <li key={p.id}>
-                    <div className="row-main">
-                      <span className="row-title">{p.displayName}</span>
-                      <span className="row-meta">
-                        {[p.pendingClaimNote, p.pendingClaimEmail].filter(Boolean).join(' · ') ||
-                          '—'}
-                      </span>
-                    </div>
-                    <div className="row-actions">
-                      <button
-                        type="button"
-                        disabled={action.busy}
-                        onClick={() =>
-                          void action.run(async () => {
-                            const { error } = await api.POST(
-                              '/api/v1/secret-santa/groups/{id}/participants/{pid}/approve-claim',
-                              { params: { path: { id: group.id, pid: p.id } } },
-                            );
-                            if (error) throw error;
-                            setNotice(m.secretSanta.manage.claimApproved);
-                            groupQuery.reload();
-                          })
-                        }
-                      >
-                        {m.secretSanta.manage.approve}
-                      </button>
-                      <button
-                        type="button"
-                        className="ghost"
-                        disabled={action.busy}
-                        onClick={() =>
-                          void action.run(async () => {
-                            const { error } = await api.POST(
-                              '/api/v1/secret-santa/groups/{id}/participants/{pid}/reject-claim',
-                              { params: { path: { id: group.id, pid: p.id } } },
-                            );
-                            if (error) throw error;
-                            setNotice(m.secretSanta.manage.claimRejected);
-                            groupQuery.reload();
-                          })
-                        }
-                      >
-                        {m.secretSanta.manage.reject}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
             </section>
           )}
 
@@ -663,6 +655,12 @@ export function GroupDetailPage() {
                       {group.isOwner && p.giftPreferences?.shoeSize && (
                         <Badge tone="accent">{p.giftPreferences.shoeSize}</Badge>
                       )}
+                      {group.isOwner &&
+                        (familiesByParticipant.get(p.id) ?? []).map((fname) => (
+                          <Badge key={fname} tone="neutral">
+                            {fname}
+                          </Badge>
+                        ))}
                     </div>
                   </div>
                   {group.isOwner && (
@@ -670,6 +668,26 @@ export function GroupDetailPage() {
                       {!p.hasAccount && (
                         <button type="button" className="ghost" onClick={() => openPersonalLink(p)}>
                           <Icon name="share" /> {m.secretSanta.manage.personalLink}
+                        </button>
+                      )}
+                      {p.claimStatus === 'claimed' && !p.isMe && (
+                        <button
+                          type="button"
+                          className="ghost"
+                          disabled={action.busy}
+                          onClick={() =>
+                            void action.run(async () => {
+                              const { error } = await api.POST(
+                                '/api/v1/secret-santa/groups/{id}/participants/{pid}/release-claim',
+                                { params: { path: { id: group.id, pid: p.id } } },
+                              );
+                              if (error) throw error;
+                              setNotice(m.secretSanta.manage.claimReleased);
+                              groupQuery.reload();
+                            })
+                          }
+                        >
+                          {m.secretSanta.manage.releaseClaim}
                         </button>
                       )}
                       <button
@@ -703,6 +721,129 @@ export function GroupDetailPage() {
               ))}
             </ul>
           </section>
+
+          {group.isOwner && (
+            <section className="card">
+              <div className="card-head">
+                <div>
+                  <h2>{m.secretSanta.manage.familiesTitle}</h2>
+                  <p className="muted">{m.secretSanta.manage.familiesHelp}</p>
+                </div>
+              </div>
+
+              <form onSubmit={handleSaveFamily} noValidate style={{ marginBottom: 16 }}>
+                <Field
+                  label={m.secretSanta.manage.familyNameLabel}
+                  placeholder={m.secretSanta.manage.familyNamePlaceholder}
+                  value={familyName}
+                  onChange={(e) => setFamilyName(e.target.value)}
+                  maxLength={80}
+                  required
+                />
+                <div className="field">
+                  <label>{m.secretSanta.manage.familyMembersLabel}</label>
+                  <div
+                    className="ss-chips"
+                    role="group"
+                    aria-label={m.secretSanta.manage.familyMembersLabel}
+                  >
+                    {group.participants.map((p) => {
+                      const selected = familyMembers.includes(p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className={selected ? 'ss-chip active' : 'ss-chip'}
+                          aria-pressed={selected}
+                          onClick={() => toggleFamilyMember(p.id)}
+                        >
+                          {selected ? '✓ ' : ''}
+                          {p.displayName}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="panel-actions start">
+                  <button
+                    type="submit"
+                    className="primary"
+                    disabled={action.busy || !familyName.trim() || familyMembers.length < 2}
+                  >
+                    <Icon name="plus" />{' '}
+                    {editingFamilyId
+                      ? m.secretSanta.manage.updateFamily
+                      : m.secretSanta.manage.saveFamily}
+                  </button>
+                  {editingFamilyId && (
+                    <button type="button" className="ghost" onClick={resetFamilyForm}>
+                      {m.common.cancel}
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              {familyGroups.length === 0 ? (
+                <p className="muted">{m.secretSanta.manage.noFamilies}</p>
+              ) : (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {familyGroups.map((fam) => (
+                    <div key={fam.id} className="ss-family-card">
+                      <div className="ss-family-head">
+                        <div>
+                          <strong>{fam.name}</strong>
+                          <div className="muted" style={{ fontSize: 12 }}>
+                            {f(m.secretSanta.manage.familyMembersCount, {
+                              n: String(fam.members.length),
+                            })}
+                          </div>
+                        </div>
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            className="ghost"
+                            onClick={() => {
+                              setEditingFamilyId(fam.id);
+                              setFamilyName(fam.name);
+                              setFamilyMembers(fam.participantIds);
+                            }}
+                          >
+                            {m.secretSanta.manage.editParticipant}
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost"
+                            disabled={action.busy}
+                            onClick={() =>
+                              void action.run(async () => {
+                                const { error } = await api.DELETE(
+                                  '/api/v1/secret-santa/groups/{id}/families/{fid}',
+                                  { params: { path: { id: group.id, fid: fam.id } } },
+                                );
+                                if (error) throw error;
+                                if (editingFamilyId === fam.id) resetFamilyForm();
+                                setNotice(m.secretSanta.manage.familyRemoved);
+                                groupQuery.reload();
+                              })
+                            }
+                          >
+                            <Icon name="trash" />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="ss-badges">
+                        {fam.members.map((mem) => (
+                          <Badge key={mem.id} tone="accent">
+                            {mem.displayName}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           {group.isOwner && (
             <section className="card">

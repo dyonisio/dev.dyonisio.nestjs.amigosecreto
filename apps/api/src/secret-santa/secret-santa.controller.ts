@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiCreatedResponse,
   ApiHeader,
   ApiNoContentResponse,
@@ -33,6 +34,7 @@ import {
   CreateQuestionDto,
   DrawGroupDto,
   JoinGroupDto,
+  SaveFamilyGroupDto,
   UpdateGiftStatusDto,
   UpdateGroupDto,
   UpdateMyPreferencesDto,
@@ -41,6 +43,7 @@ import {
 import {
   ClaimResultDto,
   ExclusionDto,
+  FamilyGroupDto,
   GroupDetailDto,
   GroupSummaryDto,
   MyParticipantDto,
@@ -176,28 +179,59 @@ export class SecretSantaController {
     return this.service.rotateParticipantLink(id, pid, userId);
   }
 
-  @Post('groups/:id/participants/:pid/approve-claim')
-  @ApiOperation({ summary: 'Approve a pending "That is me!" claim request (organizer only)' })
+  @Post('groups/:id/participants/:pid/release-claim')
+  @ApiOperation({
+    summary:
+      'Release a claimed participant name back to unclaimed and rotate link (organizer only)',
+  })
   @ApiOkResponse({ type: ParticipantSummaryDto })
-  @ApiErrors([400, 'No pending claim'], [403, 'Organizer only'], [404, 'Participant not found'])
-  approveClaim(
+  @ApiErrors([403, 'Organizer only'], [404, 'Participant not found'])
+  releaseClaim(
     @Param('id', UuidParam) id: string,
     @Param('pid', UuidParam) pid: string,
     @CurrentUser('id') userId: string,
   ): Promise<ParticipantSummaryDto> {
-    return this.service.approveClaim(id, pid, userId);
+    return this.service.releaseClaim(id, pid, userId);
   }
 
-  @Post('groups/:id/participants/:pid/reject-claim')
-  @ApiOperation({ summary: 'Reject a pending "That is me!" claim request (organizer only)' })
-  @ApiOkResponse({ type: ParticipantSummaryDto })
-  @ApiErrors([400, 'No pending claim'], [403, 'Organizer only'], [404, 'Participant not found'])
-  rejectClaim(
+  @Post('groups/:id/families')
+  @ApiOperation({
+    summary: 'Save a family group so its members never draw each other (organizer only)',
+  })
+  @ApiCreatedResponse({ type: [FamilyGroupDto] })
+  @ApiErrors([400, 'Invalid family group'], [403, 'Organizer only'], [404, 'Participant not found'])
+  addFamilyGroup(
     @Param('id', UuidParam) id: string,
-    @Param('pid', UuidParam) pid: string,
     @CurrentUser('id') userId: string,
-  ): Promise<ParticipantSummaryDto> {
-    return this.service.rejectClaim(id, pid, userId);
+    @Body() dto: SaveFamilyGroupDto,
+  ): Promise<FamilyGroupDto[]> {
+    return this.service.addFamilyGroup(id, userId, dto);
+  }
+
+  @Patch('groups/:id/families/:fid')
+  @ApiOperation({ summary: 'Update a saved family group (organizer only)' })
+  @ApiOkResponse({ type: [FamilyGroupDto] })
+  @ApiErrors([400, 'Invalid family group'], [403, 'Organizer only'], [404, 'Family not found'])
+  updateFamilyGroup(
+    @Param('id', UuidParam) id: string,
+    @Param('fid', UuidParam) fid: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: SaveFamilyGroupDto,
+  ): Promise<FamilyGroupDto[]> {
+    return this.service.updateFamilyGroup(id, fid, userId, dto);
+  }
+
+  @Delete('groups/:id/families/:fid')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Remove a saved family group (organizer only)' })
+  @ApiNoContentResponse()
+  @ApiErrors([403, 'Organizer only'], [404, 'Family not found'])
+  removeFamilyGroup(
+    @Param('id', UuidParam) id: string,
+    @Param('fid', UuidParam) fid: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<void> {
+    return this.service.removeFamilyGroup(id, fid, userId);
   }
 
   @Post('groups/:id/exclusions')
@@ -323,15 +357,15 @@ export class SecretSantaController {
 
   @Post('invite/:code/claim/:pid')
   @ApiOperation({ summary: 'Claim a manual participant as the signed-in user ("That is me!")' })
+  @ApiBody({ type: ClaimParticipantDto, required: false })
   @ApiOkResponse({ type: ClaimResultDto })
   @ApiErrors([404, 'Invite or participant not found'], [409, 'Already claimed or participating'])
   claimAsUser(
     @Param('code') code: string,
     @Param('pid', UuidParam) pid: string,
     @CurrentUser() user: User,
-    @Body() dto: ClaimParticipantDto,
   ): Promise<ClaimResultDto> {
-    return this.service.claimAsUser(code, pid, user, dto);
+    return this.service.claimAsUser(code, pid, user);
   }
 
   @Post('invite/:code/join')

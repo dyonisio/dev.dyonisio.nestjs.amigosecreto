@@ -3,18 +3,18 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../../api/client';
 import type { components } from '../../api/schema';
 import { useAuth } from '../../auth/AuthProvider';
-import { ProductMark } from '../../components/Icon';
-import {
-  ErrorAlert,
-  Field,
-  FormError,
-  Modal,
-  Preferences,
-  SuccessAlert,
-} from '../../components/ui';
+import { Icon, ProductMark } from '../../components/Icon';
+import { Badge, ErrorAlert, Field, FormError, Modal, Preferences } from '../../components/ui';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useAction, useQuery } from '../../lib/hooks';
-import { ComicPublicBanner, GroupMetaLine, StatusBadge, ThemeBadge } from './SecretSantaShared';
+import {
+  ComicPublicBanner,
+  GroupMetaLine,
+  loadGuestAccess,
+  saveGuestAccess,
+  StatusBadge,
+  ThemeBadge,
+} from './SecretSantaShared';
 
 type UnclaimedParticipant = components['schemas']['PublicUnclaimedParticipantDto'];
 
@@ -31,9 +31,7 @@ export function InvitePage() {
   const action = useAction();
 
   const [claiming, setClaiming] = useState<UnclaimedParticipant | null>(null);
-  const [note, setNote] = useState('');
   const [guestEmail, setGuestEmail] = useState('');
-  const [pendingResult, setPendingResult] = useState<{ guestToken: string | null } | null>(null);
 
   // Auto-inscrição
   const [joinName, setJoinName] = useState(user?.name ?? '');
@@ -41,22 +39,17 @@ export function InvitePage() {
   const [joinEmail, setJoinEmail] = useState('');
 
   const group = q.data;
+  const savedGuest = group ? loadGuestAccess(group.id) : null;
 
   const submitClaimAsUser = () => {
     if (!claiming || !code) return;
     void action.run(async () => {
       const { data, error } = await api.POST('/api/v1/secret-santa/invite/{code}/claim/{pid}', {
         params: { path: { code, pid: claiming.id } },
-        body: { note: note.trim() || null },
+        body: { note: null },
       });
       if (error || !data) throw error;
-      if (data.status === 'claimed') {
-        navigate(`/groups/${data.groupId}`);
-      } else {
-        setClaiming(null);
-        setPendingResult({ guestToken: null });
-        q.reload();
-      }
+      navigate(`/groups/${data.groupId}`);
     });
   };
 
@@ -68,20 +61,17 @@ export function InvitePage() {
         '/api/v1/secret-santa/invite/{code}/guest-claim/{pid}',
         {
           params: { path: { code, pid: claiming.id } },
-          body: { note: note.trim() || null, email: guestEmail.trim() || null },
+          body: { note: null, email: guestEmail.trim() || null },
         },
       );
-      if (error || !data) throw error;
-      if (data.guestToken) {
-        try {
-          localStorage.setItem(`papelzin.guest.${data.groupId}`, data.guestToken);
-        } catch {
-          // ignore storage quota errors
-        }
-      }
+      if (error || !data || !data.guestToken) throw error;
+      saveGuestAccess(data.groupId, {
+        token: data.guestToken,
+        displayName: claiming.displayName,
+        participantId: data.participantId,
+      });
       setClaiming(null);
-      setPendingResult({ guestToken: data.guestToken });
-      q.reload();
+      navigate(`/p/${data.guestToken}`);
     });
   };
 
@@ -110,6 +100,11 @@ export function InvitePage() {
           },
         });
         if (error || !data || !data.guestToken) throw error;
+        saveGuestAccess(data.groupId, {
+          token: data.guestToken,
+          displayName: joinName.trim(),
+          participantId: data.participantId,
+        });
         navigate(`/p/${data.guestToken}`);
       }
     });
@@ -148,20 +143,22 @@ export function InvitePage() {
             />
             {group.description && <p>{group.description}</p>}
 
-            {pendingResult && (
-              <div style={{ margin: '18px 0' }}>
-                <SuccessAlert>
-                  <strong>{m.secretSanta.invite.claimPendingTitle}</strong>{' '}
-                  {m.secretSanta.invite.claimPendingText}
-                </SuccessAlert>
-                {pendingResult.guestToken && (
-                  <div className="panel-actions start" style={{ marginTop: 10 }}>
-                    <Link className="button" to={`/p/${pendingResult.guestToken}`}>
-                      {m.secretSanta.invite.openMyGuestPage}
-                    </Link>
+            {savedGuest && (
+              <section className="ss-banner" style={{ marginTop: 18 }}>
+                <div className="ss-banner-head">
+                  <div>
+                    <h3>
+                      {f(m.secretSanta.invite.savedAccessTitle, { name: savedGuest.displayName })}
+                    </h3>
+                    <p>{m.secretSanta.invite.savedAccessText}</p>
                   </div>
-                )}
-              </div>
+                </div>
+                <div className="panel-actions start">
+                  <Link className="button primary" to={`/p/${savedGuest.token}`}>
+                    <Icon name="gift" /> {m.secretSanta.invite.openMySlip}
+                  </Link>
+                </div>
+              </section>
             )}
 
             <section style={{ marginTop: 24 }}>
@@ -185,7 +182,6 @@ export function InvitePage() {
                         className="primary"
                         onClick={() => {
                           action.setError(null);
-                          setNote('');
                           setGuestEmail('');
                           setClaiming(p);
                         }}
@@ -197,6 +193,33 @@ export function InvitePage() {
                 </ul>
               )}
             </section>
+
+            {group.claimedParticipants && group.claimedParticipants.length > 0 && (
+              <section
+                style={{
+                  marginTop: 24,
+                  paddingTop: 18,
+                  borderTop: '2px dashed var(--border)',
+                }}
+              >
+                <h3>
+                  {f(m.secretSanta.invite.claimedTitle, {
+                    n: String(group.claimedParticipants.length),
+                  })}
+                </h3>
+                <p className="muted" style={{ marginTop: 4 }}>
+                  {m.secretSanta.invite.claimedHelp}
+                </p>
+                <div className="ss-claimed-list">
+                  {group.claimedParticipants.map((p) => (
+                    <Badge key={p.id} tone="success">
+                      ✓ {p.displayName}
+                      {p.nickname ? ` (${p.nickname})` : ''}
+                    </Badge>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {group.allowSelfJoin && group.status === 'open' && (
               <section
@@ -258,12 +281,9 @@ export function InvitePage() {
           onClose={() => setClaiming(null)}
         >
           <form onSubmit={submitClaimAsGuest} noValidate>
-            <Field
-              label={m.secretSanta.invite.claimNoteLabel}
-              placeholder={m.secretSanta.invite.claimNotePlaceholder}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
+            <p className="muted" style={{ marginTop: 0 }}>
+              {m.secretSanta.invite.claimInstantHint}
+            </p>
             {!user && (
               <Field
                 label={m.secretSanta.invite.claimEmailLabel}
@@ -276,12 +296,17 @@ export function InvitePage() {
 
             <div className="panel-actions start" style={{ flexWrap: 'wrap', marginTop: 14 }}>
               {user ? (
-                <button type="button" disabled={action.busy} onClick={submitClaimAsUser}>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={action.busy}
+                  onClick={submitClaimAsUser}
+                >
                   {f(m.secretSanta.invite.claimAsLoggedIn, { email: user.email })}
                 </button>
               ) : (
                 <>
-                  <button type="submit" disabled={action.busy}>
+                  <button type="submit" className="primary" disabled={action.busy}>
                     {m.secretSanta.invite.claimAsGuest}
                   </button>
                   <Link

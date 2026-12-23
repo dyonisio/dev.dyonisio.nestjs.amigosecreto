@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -25,7 +25,6 @@ import { solveSecretSantaDraw } from './draw-engine';
 import {
   AddParticipantDto,
   AnswerQuestionDto,
-  ClaimParticipantDto,
   CreateExclusionDto,
   CreateGroupDto,
   CreateQuestionDto,
@@ -34,6 +33,7 @@ import {
   GuestJoinGroupDto,
   GuestLinkEmailDto,
   JoinGroupDto,
+  SaveFamilyGroupDto,
   UpdateGiftStatusDto,
   UpdateGroupDto,
   UpdateMyPreferencesDto,
@@ -42,6 +42,7 @@ import {
 import {
   ClaimResultDto,
   ExclusionDto,
+  FamilyGroupDto,
   GroupDetailDto,
   GroupSummaryDto,
   GuestLinkEmailResultDto,
@@ -60,6 +61,7 @@ import { SecretSantaParticipant } from './entities/secret-santa-participant.enti
 import { SecretSantaQuestion } from './entities/secret-santa-question.entity';
 import {
   defaultGiftFieldsForTheme,
+  FamilyGroup,
   GiftPreferences,
   isGiftInfoComplete,
 } from './secret-santa.types';
@@ -142,6 +144,7 @@ export class SecretSantaService {
         allowSelfJoin: dto.allowSelfJoin ?? true,
         requireGiftInfo: dto.requireGiftInfo ?? true,
         giftFields,
+        familyGroups: [],
         drawnAt: null,
       }),
     );
@@ -212,6 +215,9 @@ export class SecretSantaService {
         ParticipantSummaryDto.from(p, { isOwner, currentUserId: userId }),
       ),
       exclusions: exclusions.map((e) => ExclusionDto.from(e, names)),
+      familyGroups: isOwner
+        ? (group.familyGroups ?? []).map((f) => FamilyGroupDto.from(f, names))
+        : [],
       myParticipant: mine ? MyParticipantDto.from(mine, assignedTo) : null,
       createdAt: group.createdAt,
     };
@@ -343,6 +349,17 @@ export class SecretSantaService {
     }
     const participant = await this.findParticipantOrThrow(groupId, participantId);
     await this.participants.delete({ id: participant.id });
+
+    // Remove o participante excluído de eventuais grupos familiares salvos
+    if (group.familyGroups && group.familyGroups.length > 0) {
+      let changed = false;
+      group.familyGroups = group.familyGroups.map((f) => {
+        if (!f.participantIds.includes(participant.id)) return f;
+        changed = true;
+        return { ...f, participantIds: f.participantIds.filter((pid) => pid !== participant.id) };
+      });
+      if (changed) await this.groups.save(group);
+    }
   }
 
   async getParticipantInviteLink(
@@ -411,9 +428,13 @@ export class SecretSantaService {
     };
   }
 
-  // ==================== APROVAÇÃO "SOU EU!" ====================
+  // ==================== "SOU EU!" (LIBERAR NOME) ====================
 
-  async approveClaim(
+  /**
+   * Libera um nome caso alguém tenha clicado em "Sou eu!" por engano:
+   * volta o participante para "Aguardando" e gera um novo link pessoal.
+   */
+  async releaseClaim(
     groupId: string,
     participantId: string,
     userId: string,
@@ -421,69 +442,92 @@ export class SecretSantaService {
     await this.requireOwner(groupId, userId);
     const participant = await this.findParticipantOrThrow(groupId, participantId);
 
-    if (participant.claimStatus !== 'pending') {
-      throw new BadRequestException(i18nKey('secretSanta.participantNotPending'));
-    }
-
-    if (participant.pendingClaimUserId) {
-      const existing = await this.participants.findOne({
-        where: { groupId, userId: participant.pendingClaimUserId },
-      });
-      if (existing && existing.id !== participant.id) {
-        throw new ConflictException(i18nKey('secretSanta.alreadyParticipating'));
-      }
-      participant.userId = participant.pendingClaimUserId;
-      participant.accessTokenHash = null;
-      participant.accessTokenEncrypted = null;
-      participant.pinHash = null;
-      if (participant.pendingClaimEmail && !participant.contactEmail) {
-        participant.contactEmail = participant.pendingClaimEmail;
-      }
-    } else if (participant.pendingClaimTokenHash) {
-      participant.accessTokenHash = participant.pendingClaimTokenHash;
-      // O convidado já tem o token no navegador dele: limpa a cópia cifrada para preservar sigilo
-      participant.accessTokenEncrypted = null;
-      if (participant.pendingClaimEmail) {
-        participant.contactEmail = participant.pendingClaimEmail;
-      }
-    }
-
-    participant.claimStatus = 'claimed';
+    const freshToken = randomBytes(24).toString('base64url');
+    participant.userId = null;
+    participant.claimStatus = 'unclaimed';
+    participant.pinHash = null;
     participant.pendingClaimUserId = null;
     participant.pendingClaimTokenHash = null;
     participant.pendingClaimEmail = null;
     participant.pendingClaimNote = null;
+    participant.accessTokenHash = sha256(freshToken);
+    participant.accessTokenEncrypted = this.encryption.encrypt(freshToken);
 
     const saved = await this.participants.save(participant);
-    await this.audit.record(AuditAction.SECRET_SANTA_CLAIM_APPROVED, {
-      actorId: userId,
-      target: { type: 'secret_santa_group', id: groupId },
-      metadata: { participantId: saved.id, hasAccount: Boolean(saved.userId) },
-    });
-
     return ParticipantSummaryDto.from(saved, { isOwner: true, currentUserId: userId });
   }
 
-  async rejectClaim(
-    groupId: string,
-    participantId: string,
-    userId: string,
-  ): Promise<ParticipantSummaryDto> {
-    await this.requireOwner(groupId, userId);
-    const participant = await this.findParticipantOrThrow(groupId, participantId);
+  // ==================== GRUPOS FAMILIARES ====================
 
-    if (participant.claimStatus !== 'pending') {
-      throw new BadRequestException(i18nKey('secretSanta.participantNotPending'));
+  async addFamilyGroup(
+    groupId: string,
+    userId: string,
+    dto: SaveFamilyGroupDto,
+  ): Promise<FamilyGroupDto[]> {
+    const group = await this.requireOwner(groupId, userId);
+    const { uniqueIds, names } = await this.validateFamilyMembers(groupId, dto.participantIds);
+
+    const next: FamilyGroup = {
+      id: randomUUID(),
+      name: dto.name,
+      participantIds: uniqueIds,
+    };
+    group.familyGroups = [...(group.familyGroups ?? []), next];
+    await this.groups.save(group);
+
+    return group.familyGroups.map((f) => FamilyGroupDto.from(f, names));
+  }
+
+  async updateFamilyGroup(
+    groupId: string,
+    familyId: string,
+    userId: string,
+    dto: SaveFamilyGroupDto,
+  ): Promise<FamilyGroupDto[]> {
+    const group = await this.requireOwner(groupId, userId);
+    const current = group.familyGroups ?? [];
+    const idx = current.findIndex((f) => f.id === familyId);
+    if (idx === -1) {
+      throw new NotFoundException(i18nKey('secretSanta.familyNotFound'));
     }
 
-    participant.claimStatus = 'unclaimed';
-    participant.pendingClaimUserId = null;
-    participant.pendingClaimTokenHash = null;
-    participant.pendingClaimEmail = null;
-    participant.pendingClaimNote = null;
+    const { uniqueIds, names } = await this.validateFamilyMembers(groupId, dto.participantIds);
+    const updated = [...current];
+    updated[idx] = { id: familyId, name: dto.name, participantIds: uniqueIds };
+    group.familyGroups = updated;
+    await this.groups.save(group);
 
-    const saved = await this.participants.save(participant);
-    return ParticipantSummaryDto.from(saved, { isOwner: true, currentUserId: userId });
+    return group.familyGroups.map((f) => FamilyGroupDto.from(f, names));
+  }
+
+  async removeFamilyGroup(groupId: string, familyId: string, userId: string): Promise<void> {
+    const group = await this.requireOwner(groupId, userId);
+    const current = group.familyGroups ?? [];
+    const next = current.filter((f) => f.id !== familyId);
+    if (next.length === current.length) {
+      throw new NotFoundException(i18nKey('secretSanta.familyNotFound'));
+    }
+    group.familyGroups = next;
+    await this.groups.save(group);
+  }
+
+  private async validateFamilyMembers(
+    groupId: string,
+    rawIds: string[],
+  ): Promise<{ uniqueIds: string[]; names: Map<string, string> }> {
+    const uniqueIds = [...new Set(rawIds)];
+    if (uniqueIds.length < 2) {
+      throw new BadRequestException(i18nKey('secretSanta.familyMinMembers'));
+    }
+
+    const participants = await this.participants.find({ where: { groupId } });
+    const names = new Map(participants.map((p) => [p.id, p.displayName]));
+    for (const pid of uniqueIds) {
+      if (!names.has(pid)) {
+        throw new NotFoundException(i18nKey('secretSanta.participantNotFound'));
+      }
+    }
+    return { uniqueIds, names };
   }
 
   // ==================== RESTRIÇÕES ====================
@@ -572,12 +616,31 @@ export class SecretSantaService {
     }
 
     const exclusions = await this.exclusions.find({ where: { groupId: group.id } });
-    const pairing = solveSecretSantaDraw(
-      participants.map((p) => p.id),
+    const participantIdSet = new Set(participants.map((p) => p.id));
+    const allRestrictions: Array<{ participantId: string; excludedParticipantId: string }> =
       exclusions.map((e) => ({
         participantId: e.participantId,
         excludedParticipantId: e.excludedParticipantId,
-      })),
+      }));
+
+    // Expande cada grupo familiar salvo em restrições bidirecionais entre todos os integrantes
+    for (const family of group.familyGroups ?? []) {
+      const members = family.participantIds.filter((pid) => participantIdSet.has(pid));
+      for (let i = 0; i < members.length; i++) {
+        for (let j = 0; j < members.length; j++) {
+          if (i !== j) {
+            allRestrictions.push({
+              participantId: members[i],
+              excludedParticipantId: members[j],
+            });
+          }
+        }
+      }
+    }
+
+    const pairing = solveSecretSantaDraw(
+      participants.map((p) => p.id),
+      allRestrictions,
     );
     if (!pairing) {
       throw new BadRequestException(i18nKey('secretSanta.impossibleDraw'));
@@ -693,16 +756,18 @@ export class SecretSantaService {
           displayName: p.displayName,
           nickname: p.nickname,
         })),
+      claimedParticipants: participants
+        .filter((p) => p.claimStatus !== 'unclaimed' || Boolean(p.userId))
+        .map((p) => ({
+          id: p.id,
+          displayName: p.displayName,
+          nickname: p.nickname,
+        })),
       totalParticipants: participants.length,
     };
   }
 
-  async claimAsUser(
-    code: string,
-    participantId: string,
-    user: User,
-    dto: ClaimParticipantDto,
-  ): Promise<ClaimResultDto> {
+  async claimAsUser(code: string, participantId: string, user: User): Promise<ClaimResultDto> {
     const group = await this.findByInviteCodeOrThrow(code);
     const participant = await this.findParticipantOrThrow(group.id, participantId);
 
@@ -717,37 +782,23 @@ export class SecretSantaService {
       throw new ConflictException(i18nKey('secretSanta.alreadyParticipating'));
     }
 
-    // Se o e-mail da conta bater com o cadastrado pelo organizador, aprova na hora!
-    const emailMatches =
-      Boolean(participant.contactEmail) &&
-      participant.contactEmail!.toLowerCase() === user.email.toLowerCase();
-
-    if (emailMatches || group.ownerId === user.id) {
-      participant.userId = user.id;
-      participant.contactEmail = user.email;
-      participant.claimStatus = 'claimed';
-      participant.accessTokenHash = null;
-      participant.accessTokenEncrypted = null;
-      participant.pinHash = null;
-      await this.participants.save(participant);
-      return {
-        participantId: participant.id,
-        groupId: group.id,
-        status: 'claimed',
-        guestToken: null,
-      };
-    }
-
-    participant.claimStatus = 'pending';
-    participant.pendingClaimUserId = user.id;
-    participant.pendingClaimEmail = user.email;
-    participant.pendingClaimNote = dto.note ?? user.name;
+    // Confirma na hora (sem precisar de aprovação do organizador)
+    participant.userId = user.id;
+    participant.contactEmail = user.email;
+    participant.claimStatus = 'claimed';
+    participant.accessTokenHash = null;
+    participant.accessTokenEncrypted = null;
+    participant.pinHash = null;
+    participant.pendingClaimUserId = null;
+    participant.pendingClaimTokenHash = null;
+    participant.pendingClaimEmail = null;
+    participant.pendingClaimNote = null;
     await this.participants.save(participant);
 
     return {
       participantId: participant.id,
       groupId: group.id,
-      status: 'pending',
+      status: 'claimed',
       guestToken: null,
     };
   }
@@ -764,17 +815,26 @@ export class SecretSantaService {
       throw new ConflictException(i18nKey('secretSanta.participantAlreadyClaimed'));
     }
 
-    const guestToken = randomBytes(24).toString('base64url');
-    participant.claimStatus = 'pending';
-    participant.pendingClaimTokenHash = sha256(guestToken);
-    participant.pendingClaimEmail = dto.email ?? null;
-    participant.pendingClaimNote = dto.note ?? null;
+    // Reutiliza o link individual já criado para o nome (ou gera um novo) e confirma na hora!
+    // Mantemos o token cifrado para o organizador sempre poder reenviar no WhatsApp se a pessoa fechar a aba.
+    const guestToken = participant.accessTokenEncrypted
+      ? this.encryption.decrypt(participant.accessTokenEncrypted)
+      : randomBytes(24).toString('base64url');
+
+    participant.claimStatus = 'claimed';
+    participant.accessTokenHash = sha256(guestToken);
+    participant.accessTokenEncrypted = this.encryption.encrypt(guestToken);
+    if (dto.email) participant.contactEmail = dto.email;
+    participant.pendingClaimUserId = null;
+    participant.pendingClaimTokenHash = null;
+    participant.pendingClaimEmail = null;
+    participant.pendingClaimNote = null;
     await this.participants.save(participant);
 
     return {
       participantId: participant.id,
       groupId: group.id,
-      status: 'pending',
+      status: 'claimed',
       guestToken,
     };
   }
@@ -835,8 +895,8 @@ export class SecretSantaService {
         contactEmail: dto.email ?? null,
         claimStatus: 'claimed',
         accessTokenHash: sha256(guestToken),
-        // Convidado se inscreveu direto: o organizador não precisa ver o token secreto dele
-        accessTokenEncrypted: null,
+        // Mantém o token cifrado para o organizador poder reenviar no WhatsApp se a pessoa perder a aba
+        accessTokenEncrypted: this.encryption.encrypt(guestToken),
         giftPreferences: null,
         giftInfoCompleted: false,
       }),
@@ -853,7 +913,7 @@ export class SecretSantaService {
   // ==================== PORTAL DO CONVIDADO (/p/:token) ====================
 
   async getGuestPortal(token: string, pinSessionToken?: string): Promise<GuestPortalDto> {
-    const { participant, isPendingToken } = await this.findByGuestTokenOrThrow(token);
+    const participant = await this.findByGuestTokenOrThrow(token);
     const group = await this.findGroupOrThrow(participant.groupId);
     const participantCount = await this.participants.count({ where: { groupId: group.id } });
 
@@ -870,17 +930,6 @@ export class SecretSantaService {
       giftFields: group.giftFields,
       participantCount,
     };
-
-    if (isPendingToken) {
-      return {
-        requiresPin: false,
-        unlocked: false,
-        claimStatus: 'pending',
-        shouldPromptEmailLink: false,
-        group: groupInfo,
-        participant: null,
-      };
-    }
 
     // Primeiro acesso via link individual marca o participante como confirmado ("claimed")
     if (participant.claimStatus === 'unclaimed') {
@@ -1309,24 +1358,16 @@ export class SecretSantaService {
     return group;
   }
 
-  private async findByGuestTokenOrThrow(
-    token: string,
-  ): Promise<{ participant: SecretSantaParticipant; isPendingToken: boolean }> {
+  private async findByGuestTokenOrThrow(token: string): Promise<SecretSantaParticipant> {
     const hash = sha256(token);
     const active = await this.participants.findOne({ where: { accessTokenHash: hash } });
-    if (active) return { participant: active, isPendingToken: false };
-
-    const pending = await this.participants.findOne({ where: { pendingClaimTokenHash: hash } });
-    if (pending) return { participant: pending, isPendingToken: true };
+    if (active) return active;
 
     throw new NotFoundException(i18nKey('secretSanta.invalidGuestToken'));
   }
 
   private async requireActiveGuest(token: string): Promise<SecretSantaParticipant> {
-    const { participant, isPendingToken } = await this.findByGuestTokenOrThrow(token);
-    if (isPendingToken) {
-      throw new ForbiddenException(i18nKey('secretSanta.claimPendingApproval'));
-    }
+    const participant = await this.findByGuestTokenOrThrow(token);
     if (participant.claimStatus === 'unclaimed') {
       participant.claimStatus = 'claimed';
       await this.participants.save(participant);

@@ -6,6 +6,7 @@ import type { SecretSantaQuestion } from '../entities/secret-santa-question.enti
 import {
   CLAIM_STATUSES,
   ClaimStatus,
+  FamilyGroup,
   GIFT_FIELD_KEYS,
   GiftFieldConfig,
   GiftFieldKey,
@@ -261,6 +262,38 @@ export class ExclusionDto {
   }
 }
 
+export class FamilyGroupMemberDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  displayName: string;
+}
+
+export class FamilyGroupDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({ type: [String] })
+  participantIds: string[];
+
+  @ApiProperty({ type: [FamilyGroupMemberDto] })
+  members: FamilyGroupMemberDto[];
+
+  static from(family: FamilyGroup, names: Map<string, string>): FamilyGroupDto {
+    const validIds = family.participantIds.filter((id) => names.has(id));
+    return {
+      id: family.id,
+      name: family.name,
+      participantIds: validIds,
+      members: validIds.map((id) => ({ id, displayName: names.get(id) ?? '—' })),
+    };
+  }
+}
+
 export class GroupSummaryDto {
   @ApiProperty()
   id: string;
@@ -399,6 +432,9 @@ export class GroupDetailDto {
   @ApiProperty({ type: [ExclusionDto] })
   exclusions: ExclusionDto[];
 
+  @ApiProperty({ type: [FamilyGroupDto] })
+  familyGroups: FamilyGroupDto[];
+
   @ApiProperty({ nullable: true, type: MyParticipantDto })
   myParticipant: MyParticipantDto | null;
 
@@ -477,6 +513,9 @@ export class PublicInviteGroupDto {
 
   @ApiProperty({ type: [PublicUnclaimedParticipantDto] })
   unclaimedParticipants: PublicUnclaimedParticipantDto[];
+
+  @ApiProperty({ type: [PublicUnclaimedParticipantDto] })
+  claimedParticipants: PublicUnclaimedParticipantDto[];
 
   @ApiProperty()
   totalParticipants: number;

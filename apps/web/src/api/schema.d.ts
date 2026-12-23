@@ -1367,7 +1367,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/secret-santa/groups/{id}/participants/{pid}/approve-claim": {
+    "/api/v1/secret-santa/groups/{id}/participants/{pid}/release-claim": {
         parameters: {
             query?: never;
             header?: never;
@@ -1376,15 +1376,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve a pending "That is me!" claim request (organizer only) */
-        post: operations["SecretSantaController_approveClaim_v1"];
+        /** Release a claimed participant name back to unclaimed and rotate link (organizer only) */
+        post: operations["SecretSantaController_releaseClaim_v1"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/secret-santa/groups/{id}/participants/{pid}/reject-claim": {
+    "/api/v1/secret-santa/groups/{id}/families": {
         parameters: {
             query?: never;
             header?: never;
@@ -1393,12 +1393,30 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject a pending "That is me!" claim request (organizer only) */
-        post: operations["SecretSantaController_rejectClaim_v1"];
+        /** Save a family group so its members never draw each other (organizer only) */
+        post: operations["SecretSantaController_addFamilyGroup_v1"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/secret-santa/groups/{id}/families/{fid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a saved family group (organizer only) */
+        delete: operations["SecretSantaController_removeFamilyGroup_v1"];
+        options?: never;
+        head?: never;
+        /** Update a saved family group (organizer only) */
+        patch: operations["SecretSantaController_updateFamilyGroup_v1"];
         trace?: never;
     };
     "/api/v1/secret-santa/groups/{id}/exclusions": {
@@ -2797,6 +2815,16 @@ export interface components {
             excludedParticipantId: string;
             excludedParticipantName: string;
         };
+        FamilyGroupMemberDto: {
+            id: string;
+            displayName: string;
+        };
+        FamilyGroupDto: {
+            id: string;
+            name: string;
+            participantIds: string[];
+            members: components["schemas"]["FamilyGroupMemberDto"][];
+        };
         AssignedTargetDto: {
             id: string;
             displayName: string;
@@ -2846,6 +2874,7 @@ export interface components {
             giftBoughtCount: number;
             participants: components["schemas"]["ParticipantSummaryDto"][];
             exclusions: components["schemas"]["ExclusionDto"][];
+            familyGroups: components["schemas"]["FamilyGroupDto"][];
             myParticipant: components["schemas"]["MyParticipantDto"] | null;
             /** Format: date-time */
             createdAt: string;
@@ -2910,6 +2939,12 @@ export interface components {
             token: string | null;
             hasAccount: boolean;
             hasPin: boolean;
+        };
+        SaveFamilyGroupDto: {
+            /** @example Família Mateus */
+            name: string;
+            /** @description Participant IDs belonging to this family group (members will not draw each other) */
+            participantIds: string[];
         };
         CreateExclusionDto: {
             /** Format: uuid */
@@ -2997,6 +3032,7 @@ export interface components {
             allowSelfJoin: boolean;
             giftFields: components["schemas"]["GiftFieldConfigResponseDto"][];
             unclaimedParticipants: components["schemas"]["PublicUnclaimedParticipantDto"][];
+            claimedParticipants: components["schemas"]["PublicUnclaimedParticipantDto"][];
             totalParticipants: number;
         };
         GuestClaimParticipantDto: {
@@ -7231,7 +7267,7 @@ export interface operations {
             };
         };
     };
-    SecretSantaController_approveClaim_v1: {
+    SecretSantaController_releaseClaim_v1: {
         parameters: {
             query?: never;
             header?: {
@@ -7254,7 +7290,62 @@ export interface operations {
                     "application/json": components["schemas"]["ParticipantSummaryDto"];
                 };
             };
-            /** @description No pending claim */
+            /** @description Missing, invalid or expired token, or the session was ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Organizer only */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Participant not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SecretSantaController_addFamilyGroup_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language for error messages */
+                "Accept-Language"?: "en" | "pt-BR";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveFamilyGroupDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyGroupDto"][];
+                };
+            };
+            /** @description Invalid family group */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7292,7 +7383,7 @@ export interface operations {
             };
         };
     };
-    SecretSantaController_rejectClaim_v1: {
+    SecretSantaController_removeFamilyGroup_v1: {
         parameters: {
             query?: never;
             header?: {
@@ -7301,21 +7392,75 @@ export interface operations {
             };
             path: {
                 id: string;
-                pid: string;
+                fid: string;
             };
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, invalid or expired token, or the session was ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Organizer only */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Family not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SecretSantaController_updateFamilyGroup_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language for error messages */
+                "Accept-Language"?: "en" | "pt-BR";
+            };
+            path: {
+                id: string;
+                fid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveFamilyGroupDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ParticipantSummaryDto"];
+                    "application/json": components["schemas"]["FamilyGroupDto"][];
                 };
             };
-            /** @description No pending claim */
+            /** @description Invalid family group */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7342,7 +7487,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Participant not found */
+            /** @description Family not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7895,7 +8040,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["ClaimParticipantDto"];
             };

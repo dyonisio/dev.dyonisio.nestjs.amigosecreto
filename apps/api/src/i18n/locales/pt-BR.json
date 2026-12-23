@@ -122,6 +122,8 @@
     "groupNotFound": "Grupo não encontrado",
     "participantNotFound": "Participante não encontrado",
     "exclusionNotFound": "Restrição não encontrada",
+    "familyNotFound": "Grupo familiar não encontrado",
+    "familyMinMembers": "Selecione pelo menos 2 participantes para o grupo familiar",
     "questionNotFound": "Pergunta não encontrada",
     "organizerOnly": "Apenas o organizador do grupo pode fazer isso",
     "notMember": "Você não participa deste grupo",

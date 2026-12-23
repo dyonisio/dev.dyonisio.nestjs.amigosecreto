@@ -25,6 +25,13 @@ export interface GiftFieldConfig {
   required: boolean;
 }
 
+/** Grupo familiar salvo dentro do sorteio: integrantes do mesmo grupo não se tiram entre si. */
+export interface FamilyGroup {
+  id: string;
+  name: string;
+  participantIds: string[];
+}
+
 export interface GiftPreferences {
   shoeSize?: string | null;
   style?: string | null;

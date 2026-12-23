@@ -174,6 +174,38 @@ export function whatsappShareUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
+export interface SavedGuestAccess {
+  token: string;
+  displayName: string;
+  participantId: string;
+}
+
+export function saveGuestAccess(groupId: string, access: SavedGuestAccess): void {
+  try {
+    localStorage.setItem(`papelzin.guest.v2.${groupId}`, JSON.stringify(access));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadGuestAccess(groupId: string): SavedGuestAccess | null {
+  try {
+    const raw = localStorage.getItem(`papelzin.guest.v2.${groupId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedGuestAccess>;
+    if (typeof parsed.token === 'string' && typeof parsed.displayName === 'string') {
+      return {
+        token: parsed.token,
+        displayName: parsed.displayName,
+        participantId: typeof parsed.participantId === 'string' ? parsed.participantId : '',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function copyToClipboard(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);

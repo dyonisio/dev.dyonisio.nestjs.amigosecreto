@@ -67,6 +67,7 @@ describe('Papelzin (Amigo Secreto / Amigo Havaiana)', () => {
         },
       ],
       exclusions: [],
+      familyGroups: [],
       myParticipant: {
         id: 'p-1',
         displayName: 'Jane Doe',
@@ -211,7 +212,7 @@ describe('Papelzin (Amigo Secreto / Amigo Havaiana)', () => {
     });
   });
 
-  it('página pública de convite permite clicar em "Sou eu!" sem cadastro', async () => {
+  it('página pública de convite permite clicar em "Sou eu!" sem cadastro, entra direto e salva acesso', async () => {
     const fetch = renderApp('/c/convite-teste', makeUser(), {
       'POST /api/v1/auth/refresh': () =>
         json(401, { statusCode: 401, code: 'auth.invalidRefreshToken', message: '' }),
@@ -229,33 +230,75 @@ describe('Papelzin (Amigo Secreto / Amigo Havaiana)', () => {
           allowSelfJoin: true,
           giftFields: havaianasFields,
           unclaimedParticipants: [{ id: 'p-9', displayName: 'Tio Carlos', nickname: 'Carlão' }],
+          claimedParticipants: [{ id: 'p-1', displayName: 'Mãe', nickname: null }],
           totalParticipants: 3,
         }),
       'POST /api/v1/secret-santa/invite/convite-teste/guest-claim/p-9': () =>
         json(201, {
           participantId: 'p-9',
           groupId: 'g-1',
-          status: 'pending',
+          status: 'claimed',
           guestToken: 'guest-tok-9',
+        }),
+      'GET /api/v1/secret-santa/guest/guest-tok-9': () =>
+        json(200, {
+          requiresPin: false,
+          unlocked: true,
+          claimStatus: 'claimed',
+          shouldPromptEmailLink: true,
+          group: {
+            id: 'g-1',
+            name: 'Amigo Havaiana da Galera',
+            description: null,
+            theme: 'havaianas',
+            status: 'open',
+            eventDate: null,
+            eventLocation: null,
+            budgetMinCents: null,
+            budgetMaxCents: null,
+            giftFields: havaianasFields,
+            participantCount: 3,
+          },
+          participant: {
+            id: 'p-9',
+            displayName: 'Tio Carlos',
+            nickname: 'Carlão',
+            contactEmail: null,
+            claimStatus: 'claimed',
+            hasAccount: false,
+            hasPin: false,
+            giftPreferences: {
+              shoeSize: null,
+              style: null,
+              favoriteColors: null,
+              avoidColors: null,
+              clothingSize: null,
+              wishlist: null,
+              links: null,
+              notes: null,
+            },
+            giftInfoCompleted: false,
+            revealed: false,
+            revealedAt: null,
+            giftBought: false,
+            assignedTo: null,
+          },
         }),
     });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'That’s me!' }));
-    await userEvent.type(
-      screen.getByLabelText('Short note for the organizer (optional)'),
-      'Sou eu, Carlos!',
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Continue without an account' }));
+    // Já mostra quem confirmou para ninguém achar que sumiu
+    expect(await screen.findByText(/✓ Mãe/)).toBeInTheDocument();
 
-    expect(await screen.findByText(/Request sent!/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open my personal page' })).toHaveAttribute(
-      'href',
-      '/p/guest-tok-9',
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'That’s me!' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Enter now without an account' }));
+
+    // Redireciona direto para a página pessoal /p/guest-tok-9 sem precisar de aprovação!
+    expect(await screen.findByText('My gift details')).toBeInTheDocument();
+    expect(localStorage.getItem('papelzin.guest.v2.g-1')).toContain('guest-tok-9');
     expect(
       await lastBody(fetch, 'POST', '/api/v1/secret-santa/invite/convite-teste/guest-claim/p-9'),
     ).toEqual({
-      note: 'Sou eu, Carlos!',
+      note: null,
       email: null,
     });
   });

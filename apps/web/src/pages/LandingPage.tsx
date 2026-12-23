@@ -222,8 +222,8 @@ export default function LandingPage() {
                 <h3>{pt ? 'NOMES MANUAIS + "SOU EU!"' : 'MANUAL NAMES + “THAT’S ME!”'}</h3>
                 <p>
                   {pt
-                    ? 'Cole a lista do grupo de uma vez. Cada pessoa abre o link no WhatsApp, clica em "Sou eu!" no próprio nome e você aprova em 1 clique.'
-                    : 'Paste your whole list at once. Everyone opens the link, taps “That’s me!” on their name, and you approve in 1 click.'}
+                    ? 'Cole a lista do grupo de uma vez. Cada pessoa abre o link no WhatsApp, clica em "Sou eu!" no próprio nome e já entra direto no papelzin.'
+                    : 'Paste your whole list at once. Everyone opens the link, taps “That’s me!” on their name, and jumps straight into their slip.'}
                 </p>
                 <div className="lp-panel-foot">
                   <span>{pt ? 'WHATSAPP PRONTO' : 'WHATSAPP READY'}</span>

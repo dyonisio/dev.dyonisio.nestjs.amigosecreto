@@ -105,9 +105,18 @@ describe('Secret Santa / Papelzin (e2e)', () => {
     expect(added.body).toHaveLength(4);
     const [anaP, joaoP, carlosP, removeP] = added.body as Array<{ id: string }>;
 
-    // Remove participante extra antes do sorteio
+    // Remove participante extra (e verifica limpeza automática de grupos familiares)
+    const famBeforeRemove = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/families`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ name: 'Com Removido', participantIds: [anaP.id, removeP.id] })
+      .expect(201);
     await http()
       .delete(`/api/v1/secret-santa/groups/${groupId}/participants/${removeP.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(204);
+    await http()
+      .delete(`/api/v1/secret-santa/groups/${groupId}/families/${famBeforeRemove.body[0].id}`)
       .set('Authorization', `Bearer ${owner.token}`)
       .expect(204);
 
@@ -137,38 +146,29 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .send({})
       .expect(409);
 
-    // 5. João clica "Sou eu!" logado -> sem e-mail cadastrado, fica pendente até o organizador aprovar
+    // 5. João clica "Sou eu!" logado -> confirma NA HORA (sem precisar de aprovação!)
     const joaoClaim = await http()
       .post(`/api/v1/secret-santa/invite/${inviteCode}/claim/${joaoP.id}`)
       .set('Authorization', `Bearer ${joao.token}`)
       .send({ note: 'Oi, sou o João do financeiro!' })
       .expect(201);
-    expect(joaoClaim.body.status).toBe('pending');
+    expect(joaoClaim.body.status).toBe('claimed');
 
-    // Organizador rejeita uma vez e João pede de novo, depois aprova
-    await http()
-      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${joaoP.id}/reject-claim`)
+    // Se alguém clicou por engano, o organizador pode "Liberar nome" em 1 clique
+    const released = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${joaoP.id}/release-claim`)
       .set('Authorization', `Bearer ${owner.token}`)
       .expect(201);
+    expect(released.body.claimStatus).toBe('unclaimed');
+    expect(released.body.hasAccount).toBe(false);
 
-    await http()
+    // João confirma de novo na hora!
+    const joaoClaimAgain = await http()
       .post(`/api/v1/secret-santa/invite/${inviteCode}/claim/${joaoP.id}`)
       .set('Authorization', `Bearer ${joao.token}`)
-      .send({ note: 'Sou eu mesmo!' })
+      .send({})
       .expect(201);
-
-    // Não-organizador não pode aprovar
-    await http()
-      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${joaoP.id}/approve-claim`)
-      .set('Authorization', `Bearer ${ana.token}`)
-      .expect(403);
-
-    const approvedJoao = await http()
-      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${joaoP.id}/approve-claim`)
-      .set('Authorization', `Bearer ${owner.token}`)
-      .expect(201);
-    expect(approvedJoao.body.claimStatus).toBe('claimed');
-    expect(approvedJoao.body.hasAccount).toBe(true);
+    expect(joaoClaimAgain.body.status).toBe('claimed');
 
     // 6. Tio Carlos acessa SEM CADASTRO pelo link individual gerado pelo organizador
     const linkRes = await http()
@@ -259,19 +259,41 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .send({ giftPreferences: { shoeSize: '43/44', style: 'Slide', avoidColors: 'Branco' } })
       .expect(200);
 
-    // 8. Organizador adiciona restrição (Ana <-> João não podem se tirar)
+    // 8. Organizador salva Grupo Familiar (Ana e João) + valida edição/remoção e restrição no sorteio
+    const ownerParticipantId = created.body.myParticipant.id as string;
+    const famCreated = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/families`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ name: 'Casal Ana & João', participantIds: [anaP.id, joaoP.id] })
+      .expect(201);
+    expect(famCreated.body).toHaveLength(1);
+    expect(famCreated.body[0].name).toBe('Casal Ana & João');
+    expect(famCreated.body[0].members).toHaveLength(2);
+
+    const famUpdated = await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}/families/${famCreated.body[0].id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ name: 'Família Ana & João', participantIds: [anaP.id, joaoP.id] })
+      .expect(200);
+    expect(famUpdated.body[0].name).toBe('Família Ana & João');
+
+    // Também cria uma família temporária e remove para cobrir DELETE
+    const tempFam = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/families`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ name: 'Temp', participantIds: [ownerParticipantId, carlosP.id] })
+      .expect(201);
+    await http()
+      .delete(`/api/v1/secret-santa/groups/${groupId}/families/${tempFam.body[1].id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(204);
+
+    // Restrição individual inválida (si mesmo) -> 400
     await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/exclusions`)
       .set('Authorization', `Bearer ${owner.token}`)
       .send({ participantId: anaP.id, excludedParticipantId: anaP.id })
       .expect(400);
-
-    const exRes = await http()
-      .post(`/api/v1/secret-santa/groups/${groupId}/exclusions`)
-      .set('Authorization', `Bearer ${owner.token}`)
-      .send({ participantId: anaP.id, excludedParticipantId: joaoP.id, bidirectional: true })
-      .expect(201);
-    expect(exRes.body).toHaveLength(2);
 
     // 9. Organizador dispara o sorteio -> e-mails enviados e sigilo preservado
     const drawnSpy = jest.spyOn(mail, 'sendSecretSantaDrawn');
@@ -434,27 +456,24 @@ describe('Secret Santa / Papelzin (e2e)', () => {
         .expect(201)
     ).body as Array<{ id: string }>;
 
-    // Convidado SEM cadastro clica em "Sou eu!" no link geral
+    // Convidado SEM cadastro clica em "Sou eu!" no link geral -> confirma na hora e já abre!
     const guestClaim = await http()
       .post(`/api/v1/secret-santa/invite/${code}/guest-claim/${manual.id}`)
       .send({ note: 'Sou o Lucas!', email: 'lucas@papelzin.test' })
       .expect(201);
-    expect(guestClaim.body.status).toBe('pending');
+    expect(guestClaim.body.status).toBe('claimed');
     const guestToken = guestClaim.body.guestToken as string;
 
-    // Antes de aprovar, /p/:token mostra status pending
-    const pendingPortal = await http().get(`/api/v1/secret-santa/guest/${guestToken}`).expect(200);
-    expect(pendingPortal.body.claimStatus).toBe('pending');
-    expect(pendingPortal.body.unlocked).toBe(false);
-
-    // Organizador aprova o pedido de "Sou eu!" do convidado
-    await http()
-      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${manual.id}/approve-claim`)
+    // Organizador ainda consegue pegar o link pessoal para reenviar no WhatsApp se Lucas perder a aba!
+    const manualLink = await http()
+      .get(`/api/v1/secret-santa/groups/${groupId}/participants/${manual.id}/invite-link`)
       .set('Authorization', `Bearer ${owner.token}`)
-      .expect(201);
+      .expect(200);
+    expect(manualLink.body.token).toBe(guestToken);
 
-    // Agora o portal do convidado desbloqueia!
+    // Portal do convidado já abre desbloqueado na hora!
     const unlocked = await http().get(`/api/v1/secret-santa/guest/${guestToken}`).expect(200);
+    expect(unlocked.body.claimStatus).toBe('claimed');
     expect(unlocked.body.unlocked).toBe(true);
     expect(unlocked.body.shouldPromptEmailLink).toBe(true);
 
@@ -594,15 +613,11 @@ describe('Secret Santa / Papelzin (e2e)', () => {
         .expect(201)
     ).body as Array<{ id: string }>;
 
-    // Aprovar/rejeitar sem pending -> 400
+    // Não-organizador não pode liberar nome -> 403
     await http()
-      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}/approve-claim`)
-      .set('Authorization', `Bearer ${owner.token}`)
-      .expect(400);
-    await http()
-      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}/reject-claim`)
-      .set('Authorization', `Bearer ${owner.token}`)
-      .expect(400);
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}/release-claim`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .expect(403);
 
     // Member se inscreve via auto-inscrição e tenta se inscrever de novo / reivindicar de novo -> 409
     await http()
@@ -644,25 +659,36 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .set('x-guest-pin-token', pinA.body.pinSessionToken)
       .expect(409);
 
-    // Convidado B pede "Sou eu!" sem cadastro e tenta definir PIN antes de aprovar -> 403
+    // Convidado B clica "Sou eu!" sem cadastro -> já entra confirmado na hora!
     const claimB = await http()
       .post(`/api/v1/secret-santa/invite/${code}/guest-claim/${pB.id}`)
       .send({ note: 'B' })
       .expect(201);
-    await http()
-      .post(`/api/v1/secret-santa/guest/${claimB.body.guestToken}/pin`)
-      .send({ pin: '9999' })
-      .expect(403);
+    expect(claimB.body.status).toBe('claimed');
+
     // Tentar claim duplicado como convidado -> 409
     await http()
       .post(`/api/v1/secret-santa/invite/${code}/guest-claim/${pB.id}`)
       .send({})
       .expect(409);
 
+    // Validação de família: mínimo 2 membros distintos -> 400; família inexistente -> 404
     await http()
-      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pB.id}/approve-claim`)
+      .post(`/api/v1/secret-santa/groups/${groupId}/families`)
       .set('Authorization', `Bearer ${owner.token}`)
-      .expect(201);
+      .send({ name: 'Duplicado', participantIds: [pA.id, pA.id] })
+      .expect(400);
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}/families/11111111-1111-4111-8111-999999999999`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ name: 'Inexistente', participantIds: [pA.id, pB.id] })
+      .expect(404);
+    await http()
+      .delete(
+        `/api/v1/secret-santa/groups/${groupId}/families/11111111-1111-4111-8111-999999999999`,
+      )
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(404);
 
     // Organizador rotaciona link de usuário já vinculado -> 409
     await http()

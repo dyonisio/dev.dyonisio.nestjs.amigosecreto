@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -9,9 +9,11 @@ import { useAction, useQuery } from '../../lib/hooks';
 import {
   AnonymousQuestionsPanel,
   ComicPublicBanner,
+  copyToClipboard,
   GiftPreferencesForm,
   GroupMetaLine,
   RevealCard,
+  saveGuestAccess,
   StatusBadge,
   ThemeBadge,
 } from './SecretSantaShared';
@@ -42,6 +44,7 @@ export function GuestPortalPage() {
   const [emailInput, setEmailInput] = useState('');
   const [emailLinkedNotice, setEmailLinkedNotice] = useState<string | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [copiedSelfLink, setCopiedSelfLink] = useState(false);
 
   const pinHeaders = pinSession ? { 'x-guest-pin-token': pinSession } : undefined;
 
@@ -135,6 +138,17 @@ export function GuestPortalPage() {
   };
 
   const portal = portalQuery.data;
+
+  // Salva o acesso neste navegador para que, se abrir o link geral do grupo depois, entre em 1 clique
+  useEffect(() => {
+    if (token && portal?.unlocked && portal.participant) {
+      saveGuestAccess(portal.group.id, {
+        token,
+        displayName: portal.participant.displayName,
+        participantId: portal.participant.id,
+      });
+    }
+  }, [token, portal?.unlocked, portal?.group.id, portal?.participant]);
 
   return (
     <div className="ss-public-shell">
@@ -365,9 +379,23 @@ export function GuestPortalPage() {
                   </section>
                 )}
 
-                <p className="muted" style={{ fontSize: 12, textAlign: 'center', margin: 0 }}>
-                  {m.secretSanta.guest.bookmarkTip}
-                </p>
+                <div style={{ display: 'grid', gap: 8, justifyItems: 'center' }}>
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() =>
+                      void copyToClipboard(window.location.href).then(
+                        (ok) => ok && setCopiedSelfLink(true),
+                      )
+                    }
+                  >
+                    <Icon name="copy" />{' '}
+                    {copiedSelfLink ? m.security.copied : m.secretSanta.guest.copyMyLink}
+                  </button>
+                  <p className="muted" style={{ fontSize: 12, textAlign: 'center', margin: 0 }}>
+                    {m.secretSanta.guest.bookmarkTip}
+                  </p>
+                </div>
               </div>
             )}
           </>
