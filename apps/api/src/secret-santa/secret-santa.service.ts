@@ -21,7 +21,7 @@ import { i18nKey } from '../i18n/translations';
 import { MailService } from '../mail/mail.service';
 import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
-import { solveSecretSantaDraw } from './draw-engine';
+import { auditSecretSantaDraw, solveSecretSantaDraw } from './draw-engine';
 import {
   AddParticipantDto,
   AnswerQuestionDto,
@@ -41,7 +41,6 @@ import {
 } from './dto/secret-santa.dto';
 import {
   ClaimResultDto,
-  DrawAuditDto,
   ExclusionDto,
   FamilyGroupDto,
   GroupDetailDto,
@@ -196,7 +195,9 @@ export class SecretSantaService {
     const byId = new Map(participants.map((p) => [p.id, p]));
     const assignedTo = mine?.assignedToId ? (byId.get(mine.assignedToId) ?? null) : null;
     const drawAudit =
-      group.status !== 'open' ? this.auditDraw(group, participants, allExclusions) : null;
+      group.status !== 'open'
+        ? auditSecretSantaDraw(participants, allExclusions, group.familyGroups ?? [])
+        : null;
 
     return {
       id: group.id,
@@ -1409,76 +1410,6 @@ export class SecretSantaService {
       return `${this.frontendUrl}/p/${encodeURIComponent(raw)}`;
     }
     return `${this.frontendUrl}/c/${group.inviteCode}`;
-  }
-
-  /**
-   * Auditoria matemática sem spoiler do sorteio gravado no banco:
-   * confirma que todos tiraram alguém, ninguém foi repetido, ninguém se tirou
-   * e nenhuma família ou restrição foi violada — sem expor nenhum par.
-   */
-  private auditDraw(
-    group: SecretSantaGroup,
-    participants: SecretSantaParticipant[],
-    exclusions: SecretSantaExclusion[],
-  ): DrawAuditDto {
-    const idSet = new Set(participants.map((p) => p.id));
-    const forbiddenPairs = new Set<string>();
-    for (const ex of exclusions) {
-      forbiddenPairs.add(`${ex.participantId}->${ex.excludedParticipantId}`);
-    }
-    for (const fam of group.familyGroups ?? []) {
-      const members = fam.participantIds.filter((pid) => idSet.has(pid));
-      for (let i = 0; i < members.length; i++) {
-        for (let j = 0; j < members.length; j++) {
-          if (i !== j) forbiddenPairs.add(`${members[i]}->${members[j]}`);
-        }
-      }
-    }
-
-    const receiverCounts = new Map<string, number>();
-    let assignedCount = 0;
-    let unassignedCount = 0;
-    let selfDrawsCount = 0;
-    let ruleViolationsCount = 0;
-
-    for (const p of participants) {
-      const targetId = p.assignedToId;
-      if (!targetId || !idSet.has(targetId)) {
-        unassignedCount++;
-        continue;
-      }
-      assignedCount++;
-      receiverCounts.set(targetId, (receiverCounts.get(targetId) ?? 0) + 1);
-      if (targetId === p.id) selfDrawsCount++;
-      if (forbiddenPairs.has(`${p.id}->${targetId}`)) ruleViolationsCount++;
-    }
-
-    const uniqueReceiversCount = receiverCounts.size;
-    let duplicateReceiversCount = 0;
-    for (const count of receiverCounts.values()) {
-      if (count > 1) duplicateReceiversCount += count - 1;
-    }
-
-    const totalParticipants = participants.length;
-    const valid =
-      totalParticipants >= 3 &&
-      assignedCount === totalParticipants &&
-      uniqueReceiversCount === totalParticipants &&
-      duplicateReceiversCount === 0 &&
-      unassignedCount === 0 &&
-      selfDrawsCount === 0 &&
-      ruleViolationsCount === 0;
-
-    return {
-      valid,
-      totalParticipants,
-      assignedCount,
-      uniqueReceiversCount,
-      duplicateReceiversCount,
-      unassignedCount,
-      selfDrawsCount,
-      ruleViolationsCount,
-    };
   }
 
   private async resetDrawState(groupId: string): Promise<void> {

@@ -1,4 +1,4 @@
-import { solveSecretSantaDraw } from './draw-engine';
+import { auditSecretSantaDraw, solveSecretSantaDraw } from './draw-engine';
 import { defaultGiftFieldsForTheme, isGiftInfoComplete } from './secret-santa.types';
 
 describe('draw-engine', () => {
@@ -79,6 +79,56 @@ describe('draw-engine', () => {
     expect(result!.get('b')).toBe('c');
     expect(result!.get('c')).toBe('d');
     expect(result!.get('d')).toBe('a');
+  });
+
+  it('auditSecretSantaDraw valida sorteio íntegro e detecta duplicados, auto-sorteio, sem par e violações', () => {
+    const ok = auditSecretSantaDraw(
+      [
+        { id: 'a', assignedToId: 'b' },
+        { id: 'b', assignedToId: 'c' },
+        { id: 'c', assignedToId: 'a' },
+      ],
+      [{ participantId: 'a', excludedParticipantId: 'c' }],
+      [{ participantIds: ['b', 'a'] }],
+    );
+    expect(ok).toEqual({
+      valid: false, // b -> a está bloqueado? não, b -> c ok, mas a -> b viola família [b, a]!
+      totalParticipants: 3,
+      assignedCount: 3,
+      uniqueReceiversCount: 3,
+      duplicateReceiversCount: 0,
+      unassignedCount: 0,
+      selfDrawsCount: 0,
+      ruleViolationsCount: 1,
+    });
+
+    const clean = auditSecretSantaDraw(
+      [
+        { id: 'a', assignedToId: 'b' },
+        { id: 'b', assignedToId: 'c' },
+        { id: 'c', assignedToId: 'd' },
+        { id: 'd', assignedToId: 'a' },
+      ],
+      [{ participantId: 'a', excludedParticipantId: 'c' }],
+      [{ participantIds: ['a', 'c'] }],
+    );
+    expect(clean.valid).toBe(true);
+
+    const broken = auditSecretSantaDraw([
+      { id: 'a', assignedToId: 'a' }, // auto-sorteio
+      { id: 'b', assignedToId: 'a' }, // duplicado (a tirado 2x)
+      { id: 'c', assignedToId: null }, // sem par
+    ]);
+    expect(broken).toEqual({
+      valid: false,
+      totalParticipants: 3,
+      assignedCount: 2,
+      uniqueReceiversCount: 1,
+      duplicateReceiversCount: 1,
+      unassignedCount: 1,
+      selfDrawsCount: 1,
+      ruleViolationsCount: 0,
+    });
   });
 });
 

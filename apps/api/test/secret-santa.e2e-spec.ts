@@ -288,7 +288,17 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .set('Authorization', `Bearer ${owner.token}`)
       .expect(204);
 
-    // Restrição individual inválida (si mesmo) -> 400
+    // Restrição individual válida (dono não tira Carlos) + inválida (si mesmo -> 400)
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/exclusions`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({
+        participantId: ownerParticipantId,
+        excludedParticipantId: carlosP.id,
+        bidirectional: false,
+      })
+      .expect(201);
+
     await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/exclusions`)
       .set('Authorization', `Bearer ${owner.token}`)
@@ -337,6 +347,7 @@ describe('Secret Santa / Papelzin (e2e)', () => {
     expect(duplicated.body.familyGroups).toHaveLength(1);
     expect(duplicated.body.familyGroups[0].name).toBe('Família Ana & João');
     expect(duplicated.body.familyGroups[0].members).toHaveLength(2);
+    expect(duplicated.body.exclusions).toHaveLength(1);
     // Garante que nenhum participante na listagem vaza assignedToId
     for (const p of drawnGroup.body.participants) {
       expect(p.assignedToId).toBeUndefined();

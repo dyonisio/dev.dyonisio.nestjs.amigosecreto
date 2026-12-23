@@ -96,3 +96,84 @@ export function solveSecretSantaDraw(
 
   return backtrack() ? assignment : null;
 }
+
+export interface DrawAuditResult {
+  valid: boolean;
+  totalParticipants: number;
+  assignedCount: number;
+  uniqueReceiversCount: number;
+  duplicateReceiversCount: number;
+  unassignedCount: number;
+  selfDrawsCount: number;
+  ruleViolationsCount: number;
+}
+
+/**
+ * Auditoria matemática sem spoiler do sorteio gravado no banco:
+ * confirma que todos tiraram alguém, ninguém foi repetido, ninguém se tirou
+ * e nenhuma família ou restrição foi violada — sem expor nenhum par.
+ */
+export function auditSecretSantaDraw(
+  participants: readonly { id: string; assignedToId: string | null }[],
+  exclusions: readonly DrawExclusionRule[] = [],
+  familyGroups: readonly { participantIds: readonly string[] }[] = [],
+): DrawAuditResult {
+  const idSet = new Set(participants.map((p) => p.id));
+  const forbiddenPairs = new Set<string>();
+  for (const ex of exclusions) {
+    forbiddenPairs.add(`${ex.participantId}->${ex.excludedParticipantId}`);
+  }
+  for (const fam of familyGroups) {
+    const members = fam.participantIds.filter((pid) => idSet.has(pid));
+    for (let i = 0; i < members.length; i++) {
+      for (let j = 0; j < members.length; j++) {
+        if (i !== j) forbiddenPairs.add(`${members[i]}->${members[j]}`);
+      }
+    }
+  }
+
+  const receiverCounts = new Map<string, number>();
+  let assignedCount = 0;
+  let unassignedCount = 0;
+  let selfDrawsCount = 0;
+  let ruleViolationsCount = 0;
+
+  for (const p of participants) {
+    const targetId = p.assignedToId;
+    if (!targetId || !idSet.has(targetId)) {
+      unassignedCount++;
+      continue;
+    }
+    assignedCount++;
+    receiverCounts.set(targetId, (receiverCounts.get(targetId) ?? 0) + 1);
+    if (targetId === p.id) selfDrawsCount++;
+    if (forbiddenPairs.has(`${p.id}->${targetId}`)) ruleViolationsCount++;
+  }
+
+  const uniqueReceiversCount = receiverCounts.size;
+  let duplicateReceiversCount = 0;
+  for (const count of receiverCounts.values()) {
+    if (count > 1) duplicateReceiversCount += count - 1;
+  }
+
+  const totalParticipants = participants.length;
+  const valid =
+    totalParticipants >= 3 &&
+    assignedCount === totalParticipants &&
+    uniqueReceiversCount === totalParticipants &&
+    duplicateReceiversCount === 0 &&
+    unassignedCount === 0 &&
+    selfDrawsCount === 0 &&
+    ruleViolationsCount === 0;
+
+  return {
+    valid,
+    totalParticipants,
+    assignedCount,
+    uniqueReceiversCount,
+    duplicateReceiversCount,
+    unassignedCount,
+    selfDrawsCount,
+    ruleViolationsCount,
+  };
+}
