@@ -89,7 +89,6 @@ export default function LandingPage() {
           </nav>
 
           <div className="lp-header-actions">
-            <Preferences />
             <Link to="/login" className="button ghost">
               {pt ? 'Entrar' : 'Sign in'}
             </Link>
@@ -629,6 +628,7 @@ export default function LandingPage() {
             <Link to="/privacy">{pt ? 'Privacidade' : 'Privacy'}</Link>
             <Link to="/terms">{pt ? 'Termos' : 'Terms'}</Link>
             <Link to="/login">{pt ? 'Entrar' : 'Sign in'}</Link>
+            <Preferences />
           </div>
         </div>
       </footer>

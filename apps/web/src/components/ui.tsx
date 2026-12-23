@@ -2,7 +2,6 @@ import {
   useEffect,
   useId,
   useRef,
-  useState,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -13,7 +12,6 @@ import { useAuth } from '../auth/AuthProvider';
 import type { User } from '../auth/session';
 import { useI18n } from '../i18n/I18nProvider';
 import { LANGUAGES, type Language } from '../i18n/language';
-import { getTheme, setTheme, THEMES, type Theme } from '../lib/theme';
 import { ProductMark } from './Icon';
 
 /** Página de formulário centralizada (login, cadastro, senha...). */
@@ -47,36 +45,11 @@ export function LegalLinks() {
   );
 }
 
-/** Idioma e tema, lado a lado (barra superior e telas públicas). */
+/** Seletor de idioma estilizado (sem seletor de cor — o Papelzin usa sempre a paleta Pop-Art). */
 export function Preferences() {
   return (
     <div className="prefs">
-      <ThemeSwitch />
       <LanguageSwitch />
-    </div>
-  );
-}
-
-export function ThemeSwitch() {
-  const { m } = useI18n();
-  const [theme, setLocal] = useState<Theme>(getTheme);
-  return (
-    <div className="lang">
-      <select
-        aria-label={m.theme.label}
-        value={theme}
-        onChange={(e) => {
-          const next = e.target.value as Theme;
-          setTheme(next);
-          setLocal(next);
-        }}
-      >
-        {THEMES.map((t) => (
-          <option key={t} value={t}>
-            {m.theme[t]}
-          </option>
-        ))}
-      </select>
     </div>
   );
 }
@@ -293,18 +266,21 @@ export function LanguageSwitch() {
   const { lang, setLang, m } = useI18n();
   const options = useLanguageOptions();
   return (
-    <div className="lang">
-      <select
-        aria-label={m.language}
-        value={lang}
-        onChange={(e) => setLang(e.target.value as Language)}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
+    <div className="lang-switch" role="group" aria-label={m.language}>
+      {options.map((o) => {
+        const active = lang === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            className={active ? 'lang-btn active' : 'lang-btn'}
+            aria-pressed={active}
+            onClick={() => setLang(o.value)}
+          >
             {o.label}
-          </option>
-        ))}
-      </select>
+          </button>
+        );
+      })}
     </div>
   );
 }

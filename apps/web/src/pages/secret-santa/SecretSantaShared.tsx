@@ -301,6 +301,8 @@ export function GiftPreferencesForm({
   const [displayName, setDisplayName] = useState(participant.displayName);
   const [nickname, setNickname] = useState(participant.nickname ?? '');
   const [prefs, setPrefs] = useState<GiftPreferences>(participant.giftPreferences);
+  // Depois de preenchido, começa minimizado para deixar o painel limpo e destacar as perguntas anônimas
+  const [expanded, setExpanded] = useState(!participant.giftInfoCompleted);
 
   useEffect(() => {
     setDisplayName(participant.displayName);
@@ -324,8 +326,27 @@ export function GiftPreferencesForm({
         giftPreferences: prefs,
       });
       setSaved(true);
+      setExpanded(false);
     });
   };
+
+  const summaryItems = [
+    prefs.shoeSize
+      ? { label: m.secretSanta.fields.shoeSize, value: prefs.shoeSize, main: true }
+      : null,
+    prefs.style ? { label: m.secretSanta.fields.style, value: prefs.style } : null,
+    prefs.favoriteColors
+      ? { label: m.secretSanta.fields.favoriteColors, value: prefs.favoriteColors }
+      : null,
+    prefs.avoidColors
+      ? { label: m.secretSanta.fields.avoidColors, value: prefs.avoidColors }
+      : null,
+    prefs.clothingSize
+      ? { label: m.secretSanta.fields.clothingSize, value: prefs.clothingSize }
+      : null,
+    prefs.wishlist ? { label: m.secretSanta.fields.wishlist, value: prefs.wishlist } : null,
+    prefs.notes ? { label: m.secretSanta.fields.notes, value: prefs.notes } : null,
+  ].filter((x): x is { label: string; value: string; main?: boolean } => x !== null);
 
   return (
     <section className="card">
@@ -334,124 +355,165 @@ export function GiftPreferencesForm({
           <h2>{m.secretSanta.preferences.title}</h2>
           <p className="muted">{m.secretSanta.preferences.help}</p>
         </div>
-        <Badge tone={participant.giftInfoCompleted ? 'success' : 'warning'}>
-          {participant.giftInfoCompleted
-            ? m.secretSanta.preferences.complete
-            : m.secretSanta.preferences.incomplete}
-        </Badge>
+        <div className="ss-badges">
+          <Badge tone={participant.giftInfoCompleted ? 'success' : 'warning'}>
+            {participant.giftInfoCompleted
+              ? m.secretSanta.preferences.complete
+              : m.secretSanta.preferences.incomplete}
+          </Badge>
+          {!expanded ? (
+            <button type="button" className="ghost" onClick={() => setExpanded(true)}>
+              {m.secretSanta.preferences.editButton}
+            </button>
+          ) : (
+            participant.giftInfoCompleted && (
+              <button type="button" className="ghost" onClick={() => setExpanded(false)}>
+                {m.secretSanta.preferences.collapseButton}
+              </button>
+            )
+          )}
+        </div>
       </div>
 
-      <form onSubmit={submit} noValidate>
-        <div className="ss-form-row">
-          <Field
-            label={m.secretSanta.fields.displayName}
-            value={displayName}
-            onChange={(e) => {
-              setSaved(false);
-              setDisplayName(e.target.value);
-            }}
-            required
-          />
-          <Field
-            label={m.secretSanta.fields.nickname}
-            value={nickname}
-            onChange={(e) => {
-              setSaved(false);
-              setNickname(e.target.value);
-            }}
-          />
+      {!expanded ? (
+        <div className="ss-prefs-summary">
+          {saved && <SuccessAlert>{m.secretSanta.preferences.saved}</SuccessAlert>}
+          <div className="ss-badges">
+            <Badge tone="neutral">
+              {displayName}
+              {nickname ? ` (${nickname})` : ''}
+            </Badge>
+            {summaryItems.map((item) =>
+              item.main ? (
+                <span key={item.label} className="ss-size-highlight">
+                  {item.value}
+                </span>
+              ) : (
+                <Badge key={item.label} tone="neutral">
+                  {item.value}
+                </Badge>
+              ),
+            )}
+          </div>
         </div>
+      ) : (
+        <form onSubmit={submit} noValidate>
+          <div className="ss-form-row">
+            <Field
+              label={m.secretSanta.fields.displayName}
+              value={displayName}
+              onChange={(e) => {
+                setSaved(false);
+                setDisplayName(e.target.value);
+              }}
+              required
+            />
+            <Field
+              label={m.secretSanta.fields.nickname}
+              value={nickname}
+              onChange={(e) => {
+                setSaved(false);
+                setNickname(e.target.value);
+              }}
+            />
+          </div>
 
-        {enabledFields.map((field) => {
-          const label =
-            m.secretSanta.fields[field.key] +
-            (field.required ? ` (${m.secretSanta.create.requiredBadge})` : '');
-          const value = prefs[field.key] ?? '';
+          {enabledFields.map((field) => {
+            const label =
+              m.secretSanta.fields[field.key] +
+              (field.required ? ` (${m.secretSanta.create.requiredBadge})` : '');
+            const value = prefs[field.key] ?? '';
 
-          if (field.key === 'shoeSize') {
+            if (field.key === 'shoeSize') {
+              return (
+                <ShoeSizePicker
+                  key={field.key}
+                  label={label}
+                  value={value}
+                  onChange={(next) => setPref('shoeSize', next)}
+                  placeholder={m.secretSanta.fields.shoeSizePlaceholder}
+                  inputAriaLabel={m.secretSanta.preferences.customSize}
+                />
+              );
+            }
+
+            if (field.key === 'style' && theme === 'havaianas') {
+              return (
+                <div className="field" key={field.key}>
+                  <label>{label}</label>
+                  <div className="ss-chips" role="group" aria-label={label}>
+                    {HAVAIANAS_STYLES.map((style) => (
+                      <button
+                        key={style}
+                        type="button"
+                        className={value === style ? 'ss-chip active' : 'ss-chip'}
+                        onClick={() => setPref('style', value === style ? '' : style)}
+                      >
+                        {style}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    value={value}
+                    onChange={(e) => setPref('style', e.target.value)}
+                    placeholder={m.secretSanta.fields.stylePlaceholder}
+                  />
+                </div>
+              );
+            }
+
+            if (field.key === 'wishlist' || field.key === 'notes') {
+              return (
+                <div className="field" key={field.key}>
+                  <label>{label}</label>
+                  <textarea
+                    className="ss-textarea"
+                    value={value}
+                    onChange={(e) => setPref(field.key, e.target.value)}
+                    placeholder={
+                      field.key === 'wishlist'
+                        ? m.secretSanta.fields.wishlistPlaceholder
+                        : m.secretSanta.fields.notesPlaceholder
+                    }
+                  />
+                </div>
+              );
+            }
+
+            const placeholderMap: Record<string, string> = {
+              style: m.secretSanta.fields.stylePlaceholder,
+              favoriteColors: m.secretSanta.fields.favoriteColorsPlaceholder,
+              avoidColors: m.secretSanta.fields.avoidColorsPlaceholder,
+              clothingSize: m.secretSanta.fields.clothingSizePlaceholder,
+              links: m.secretSanta.fields.linksPlaceholder,
+            };
+
             return (
-              <ShoeSizePicker
+              <Field
                 key={field.key}
                 label={label}
                 value={value}
-                onChange={(next) => setPref('shoeSize', next)}
-                placeholder={m.secretSanta.fields.shoeSizePlaceholder}
-                inputAriaLabel={m.secretSanta.preferences.customSize}
+                onChange={(e) => setPref(field.key, e.target.value)}
+                placeholder={placeholderMap[field.key]}
               />
             );
-          }
+          })}
 
-          if (field.key === 'style' && theme === 'havaianas') {
-            return (
-              <div className="field" key={field.key}>
-                <label>{label}</label>
-                <div className="ss-chips" role="group" aria-label={label}>
-                  {HAVAIANAS_STYLES.map((style) => (
-                    <button
-                      key={style}
-                      type="button"
-                      className={value === style ? 'ss-chip active' : 'ss-chip'}
-                      onClick={() => setPref('style', value === style ? '' : style)}
-                    >
-                      {style}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  value={value}
-                  onChange={(e) => setPref('style', e.target.value)}
-                  placeholder={m.secretSanta.fields.stylePlaceholder}
-                />
-              </div>
-            );
-          }
+          <FormError error={action.error} />
+          {saved && <SuccessAlert>{m.secretSanta.preferences.saved}</SuccessAlert>}
 
-          if (field.key === 'wishlist' || field.key === 'notes') {
-            return (
-              <div className="field" key={field.key}>
-                <label>{label}</label>
-                <textarea
-                  className="ss-textarea"
-                  value={value}
-                  onChange={(e) => setPref(field.key, e.target.value)}
-                  placeholder={
-                    field.key === 'wishlist'
-                      ? m.secretSanta.fields.wishlistPlaceholder
-                      : m.secretSanta.fields.notesPlaceholder
-                  }
-                />
-              </div>
-            );
-          }
-
-          const placeholderMap: Record<string, string> = {
-            style: m.secretSanta.fields.stylePlaceholder,
-            favoriteColors: m.secretSanta.fields.favoriteColorsPlaceholder,
-            avoidColors: m.secretSanta.fields.avoidColorsPlaceholder,
-            clothingSize: m.secretSanta.fields.clothingSizePlaceholder,
-            links: m.secretSanta.fields.linksPlaceholder,
-          };
-
-          return (
-            <Field
-              key={field.key}
-              label={label}
-              value={value}
-              onChange={(e) => setPref(field.key, e.target.value)}
-              placeholder={placeholderMap[field.key]}
-            />
-          );
-        })}
-
-        <FormError error={action.error} />
-        {saved && <SuccessAlert>{m.secretSanta.preferences.saved}</SuccessAlert>}
-
-        <div className="panel-actions start">
-          <button type="submit" disabled={action.busy || !displayName.trim()}>
-            {m.common.save}
-          </button>
-        </div>
-      </form>
+          <div className="panel-actions start">
+            <button type="submit" disabled={action.busy || !displayName.trim()}>
+              {m.common.save}
+            </button>
+            {participant.giftInfoCompleted && (
+              <button type="button" className="ghost" onClick={() => setExpanded(false)}>
+                {m.secretSanta.preferences.collapseButton}
+              </button>
+            )}
+          </div>
+        </form>
+      )}
     </section>
   );
 }
@@ -611,12 +673,14 @@ export function AnonymousQuestionsPanel({
   onAsk: (question: string) => Promise<void>;
   onAnswer: (questionId: string, answer: string) => Promise<void>;
 }) {
-  const { m } = useI18n();
+  const { m, f } = useI18n();
   const askAction = useAction();
   const answerAction = useAction();
   const [questionText, setQuestionText] = useState('');
   const [sentNotice, setSentNotice] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+
+  const unansweredCount = questions.received.filter((q) => !q.answer).length;
 
   const submitQuestion = (e: FormEvent) => {
     e.preventDefault();
@@ -630,107 +694,138 @@ export function AnonymousQuestionsPanel({
   };
 
   return (
-    <div className="ss-qa-grid">
-      <section className="card">
-        <div className="card-head">
-          <div>
-            <h2>{m.secretSanta.questions.askTitle}</h2>
-            <p className="muted">{m.secretSanta.questions.askHelp}</p>
-          </div>
-        </div>
-
-        {!revealed ? (
-          <p className="muted">{m.secretSanta.questions.askBeforeReveal}</p>
-        ) : (
-          <form onSubmit={submitQuestion} noValidate style={{ marginBottom: 16 }}>
-            <div className="field">
-              <textarea
-                className="ss-textarea"
-                value={questionText}
-                onChange={(e) => setQuestionText(e.target.value)}
-                placeholder={m.secretSanta.questions.askPlaceholder}
-                maxLength={500}
-              />
+    <div style={{ display: 'grid', gap: 16 }}>
+      <div className="ss-qa-grid">
+        <section className={unansweredCount > 0 ? 'card ss-qa-card-alert' : 'card'}>
+          <div className="card-head">
+            <div>
+              <h2>{m.secretSanta.questions.receivedTitle}</h2>
+              <p className="muted">{m.secretSanta.questions.receivedHelp}</p>
             </div>
-            <FormError error={askAction.error} />
-            {sentNotice && <SuccessAlert>{m.secretSanta.questions.sentSuccess}</SuccessAlert>}
-            <button type="submit" disabled={askAction.busy || !questionText.trim()}>
-              <Icon name="message" /> {m.secretSanta.questions.askButton}
-            </button>
-          </form>
-        )}
+            <Badge
+              tone={
+                unansweredCount > 0
+                  ? 'accent'
+                  : questions.received.length > 0
+                    ? 'success'
+                    : 'neutral'
+              }
+            >
+              {unansweredCount > 0
+                ? f(m.secretSanta.questions.newCount, { n: String(unansweredCount) })
+                : questions.received.length > 0
+                  ? f(m.secretSanta.questions.allAnswered, {
+                      n: String(questions.received.length),
+                    })
+                  : m.secretSanta.questions.noneReceived}
+            </Badge>
+          </div>
 
-        {questions.sent.length === 0 ? (
-          <p className="muted">{m.secretSanta.questions.sentEmpty}</p>
-        ) : (
-          <div style={{ display: 'grid', gap: 10 }}>
-            {questions.sent.map((q) => (
-              <div key={q.id} className="ss-qa-item">
-                <div>{q.question}</div>
-                <div className="ss-qa-answer">
+          <ErrorAlert error={answerAction.error} />
+
+          {questions.received.length === 0 ? (
+            <p className="muted">{m.secretSanta.questions.receivedEmpty}</p>
+          ) : (
+            <div style={{ display: 'grid', gap: 10 }}>
+              {questions.received.map((q) => (
+                <div key={q.id} className={q.answer ? 'ss-qa-item' : 'ss-qa-item is-pending'}>
+                  <div className="ss-qa-item-top">
+                    <strong>{q.question}</strong>
+                    <Badge tone={q.answer ? 'success' : 'accent'}>
+                      {q.answer
+                        ? m.secretSanta.questions.answeredBadge
+                        : m.secretSanta.questions.waitingYourReply}
+                    </Badge>
+                  </div>
                   {q.answer ? (
-                    q.answer
+                    <div className="ss-qa-answer">{q.answer}</div>
                   ) : (
-                    <span className="muted">{m.secretSanta.questions.waitingAnswer}</span>
+                    <form
+                      className="ss-inline-form"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const text = (drafts[q.id] ?? '').trim();
+                        if (!text) return;
+                        void answerAction.run(async () => {
+                          await onAnswer(q.id, text);
+                          setDrafts((prev) => ({ ...prev, [q.id]: '' }));
+                        });
+                      }}
+                    >
+                      <input
+                        value={drafts[q.id] ?? ''}
+                        onChange={(e) => setDrafts((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                        placeholder={m.secretSanta.questions.answerPlaceholder}
+                        maxLength={500}
+                      />
+                      <button
+                        type="submit"
+                        className="primary"
+                        disabled={answerAction.busy || !(drafts[q.id] ?? '').trim()}
+                      >
+                        {m.secretSanta.questions.answerButton}
+                      </button>
+                    </form>
                   )}
                 </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="card">
+          <div className="card-head">
+            <div>
+              <h2>{m.secretSanta.questions.askTitle}</h2>
+              <p className="muted">{m.secretSanta.questions.askHelp}</p>
+            </div>
+            <Badge tone={questions.sent.length > 0 ? 'neutral' : 'neutral'}>
+              {f(m.secretSanta.questions.sentCount, { n: String(questions.sent.length) })}
+            </Badge>
+          </div>
+
+          {!revealed ? (
+            <p className="muted">{m.secretSanta.questions.askBeforeReveal}</p>
+          ) : (
+            <form onSubmit={submitQuestion} noValidate style={{ marginBottom: 16 }}>
+              <div className="field">
+                <textarea
+                  className="ss-textarea"
+                  value={questionText}
+                  onChange={(e) => setQuestionText(e.target.value)}
+                  placeholder={m.secretSanta.questions.askPlaceholder}
+                  maxLength={500}
+                />
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+              <FormError error={askAction.error} />
+              {sentNotice && <SuccessAlert>{m.secretSanta.questions.sentSuccess}</SuccessAlert>}
+              <button type="submit" disabled={askAction.busy || !questionText.trim()}>
+                <Icon name="message" /> {m.secretSanta.questions.askButton}
+              </button>
+            </form>
+          )}
 
-      <section className="card">
-        <div className="card-head">
-          <div>
-            <h2>{m.secretSanta.questions.receivedTitle}</h2>
-            <p className="muted">{m.secretSanta.questions.receivedHelp}</p>
-          </div>
-        </div>
-
-        <ErrorAlert error={answerAction.error} />
-
-        {questions.received.length === 0 ? (
-          <p className="muted">{m.secretSanta.questions.receivedEmpty}</p>
-        ) : (
-          <div style={{ display: 'grid', gap: 10 }}>
-            {questions.received.map((q) => (
-              <div key={q.id} className="ss-qa-item">
-                <div>{q.question}</div>
-                {q.answer ? (
-                  <div className="ss-qa-answer">{q.answer}</div>
-                ) : (
-                  <form
-                    className="ss-inline-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const text = (drafts[q.id] ?? '').trim();
-                      if (!text) return;
-                      void answerAction.run(async () => {
-                        await onAnswer(q.id, text);
-                        setDrafts((prev) => ({ ...prev, [q.id]: '' }));
-                      });
-                    }}
-                  >
-                    <input
-                      value={drafts[q.id] ?? ''}
-                      onChange={(e) => setDrafts((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                      placeholder={m.secretSanta.questions.answerPlaceholder}
-                      maxLength={500}
-                    />
-                    <button
-                      type="submit"
-                      disabled={answerAction.busy || !(drafts[q.id] ?? '').trim()}
-                    >
-                      {m.secretSanta.questions.answerButton}
-                    </button>
-                  </form>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+          {questions.sent.length === 0 ? (
+            <p className="muted">{m.secretSanta.questions.sentEmpty}</p>
+          ) : (
+            <div style={{ display: 'grid', gap: 10 }}>
+              {questions.sent.map((q) => (
+                <div key={q.id} className="ss-qa-item">
+                  <div className="ss-qa-item-top">
+                    <span>{q.question}</span>
+                    <Badge tone={q.answer ? 'success' : 'warning'}>
+                      {q.answer
+                        ? m.secretSanta.questions.answeredBadge
+                        : m.secretSanta.questions.waitingAnswer}
+                    </Badge>
+                  </div>
+                  {q.answer && <div className="ss-qa-answer">{q.answer}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

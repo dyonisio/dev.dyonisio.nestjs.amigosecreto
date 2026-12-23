@@ -105,16 +105,16 @@ describe('privacidade: excluir a conta', () => {
   });
 });
 
-describe('tema', () => {
-  it('claro por padrão; a escolha vale na hora e fica salva', async () => {
+describe('idioma', () => {
+  it('troca o idioma pelo seletor do rodapé e salva no navegador', async () => {
     renderApp('/account', makeUser(), {});
-    const select = await screen.findByRole('combobox', { name: 'Theme' });
+    const ptButton = await screen.findByRole('button', { name: 'Português' });
 
-    expect(select).toHaveValue('light');
-    await userEvent.selectOptions(select, 'dark');
+    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(ptButton);
 
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(localStorage.getItem('nb.theme')).toBe('dark');
+    expect(ptButton).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem('nb.lang')).toBe('pt-BR');
   });
 });
 

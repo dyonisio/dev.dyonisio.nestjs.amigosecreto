@@ -322,6 +322,8 @@ export function GroupDetailPage() {
     });
   };
 
+  const unansweredQuestions = questionsQuery.data?.received.filter((q) => !q.answer).length ?? 0;
+
   return (
     <>
       <PageHeader
@@ -394,6 +396,11 @@ export function GroupDetailPage() {
             onClick={() => setTab('questions')}
           >
             {m.secretSanta.tabs.questions}
+            {unansweredQuestions > 0 && (
+              <span className="ss-tab-badge">
+                {f(m.secretSanta.questions.newCount, { n: String(unansweredQuestions) })}
+              </span>
+            )}
           </button>
         )}
         <button

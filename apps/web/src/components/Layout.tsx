@@ -5,7 +5,7 @@ import { can, type Permission } from '../auth/permissions';
 import { useI18n } from '../i18n/I18nProvider';
 import { Icon, ProductMark, type IconName } from './Icon';
 import { useLoginMethods } from './Reauth';
-import { Avatar, Preferences } from './ui';
+import { Avatar, LegalLinks, Preferences } from './ui';
 
 interface NavEntry {
   to: string;
@@ -157,13 +157,16 @@ export function AppLayout() {
           <Link to="/groups/new" className="button primary hide-sm">
             <Icon name="plus" /> {m.secretSanta.newGroup}
           </Link>
-          <Preferences />
         </div>
       </header>
 
       <main className="sheet">
         <div className="sheet-inner">
           <Outlet />
+          <footer className="sheet-footer">
+            <LegalLinks />
+            <Preferences />
+          </footer>
         </div>
       </main>
     </div>

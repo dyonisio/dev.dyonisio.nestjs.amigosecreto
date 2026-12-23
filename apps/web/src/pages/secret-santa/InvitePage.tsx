@@ -118,7 +118,6 @@ export function InvitePage() {
           <ProductMark size={24} />
           <span>{m.appName}</span>
         </Link>
-        <Preferences />
       </div>
 
       <main className="ss-public-card">
@@ -324,6 +323,10 @@ export function InvitePage() {
           </form>
         </Modal>
       )}
+
+      <footer className="ss-public-footer">
+        <Preferences />
+      </footer>
     </div>
   );
 }

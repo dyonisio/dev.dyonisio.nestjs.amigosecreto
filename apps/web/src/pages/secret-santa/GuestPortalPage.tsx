@@ -158,7 +158,6 @@ export function GuestPortalPage() {
           <ProductMark size={24} />
           <span>{m.appName}</span>
         </Link>
-        <Preferences />
       </div>
 
       <main className="ss-public-card">
@@ -308,6 +307,27 @@ export function GuestPortalPage() {
                   }}
                 />
 
+                {portal.group.status !== 'open' &&
+                  (questionsQuery.data?.received.filter((q) => !q.answer).length ?? 0) > 0 && (
+                    <section className="ss-banner" style={{ marginBottom: 0 }}>
+                      <div className="ss-banner-head">
+                        <div>
+                          <h3>
+                            {f(m.secretSanta.questions.unansweredBanner, {
+                              n: String(
+                                questionsQuery.data!.received.filter((q) => !q.answer).length,
+                              ),
+                            })}
+                          </h3>
+                          <p>{m.secretSanta.questions.receivedHelp}</p>
+                        </div>
+                        <a className="button primary" href="#perguntas-anonimas">
+                          <Icon name="message" /> {m.secretSanta.questions.jumpToAnswer}
+                        </a>
+                      </div>
+                    </section>
+                  )}
+
                 <GiftPreferencesForm
                   theme={portal.group.theme}
                   giftFields={portal.group.giftFields}
@@ -326,32 +346,34 @@ export function GuestPortalPage() {
                 />
 
                 {portal.group.status !== 'open' && (
-                  <AnonymousQuestionsPanel
-                    revealed={portal.participant.revealed}
-                    questions={questionsQuery.data ?? { sent: [], received: [] }}
-                    onAsk={async (question) => {
-                      const { error } = await api.POST(
-                        '/api/v1/secret-santa/guest/{token}/questions',
-                        {
-                          params: { path: { token: token! }, header: pinHeaders },
-                          body: { question },
-                        },
-                      );
-                      if (error) throw error;
-                      questionsQuery.reload();
-                    }}
-                    onAnswer={async (qid, answer) => {
-                      const { error } = await api.POST(
-                        '/api/v1/secret-santa/guest/{token}/questions/{qid}/answer',
-                        {
-                          params: { path: { token: token!, qid }, header: pinHeaders },
-                          body: { answer },
-                        },
-                      );
-                      if (error) throw error;
-                      questionsQuery.reload();
-                    }}
-                  />
+                  <div id="perguntas-anonimas">
+                    <AnonymousQuestionsPanel
+                      revealed={portal.participant.revealed}
+                      questions={questionsQuery.data ?? { sent: [], received: [] }}
+                      onAsk={async (question) => {
+                        const { error } = await api.POST(
+                          '/api/v1/secret-santa/guest/{token}/questions',
+                          {
+                            params: { path: { token: token! }, header: pinHeaders },
+                            body: { question },
+                          },
+                        );
+                        if (error) throw error;
+                        questionsQuery.reload();
+                      }}
+                      onAnswer={async (qid, answer) => {
+                        const { error } = await api.POST(
+                          '/api/v1/secret-santa/guest/{token}/questions/{qid}/answer',
+                          {
+                            params: { path: { token: token!, qid }, header: pinHeaders },
+                            body: { answer },
+                          },
+                        );
+                        if (error) throw error;
+                        questionsQuery.reload();
+                      }}
+                    />
+                  </div>
                 )}
 
                 {!portal.participant.hasPin && (
@@ -401,6 +423,9 @@ export function GuestPortalPage() {
           </>
         )}
       </main>
+      <footer className="ss-public-footer">
+        <Preferences />
+      </footer>
     </div>
   );
 }

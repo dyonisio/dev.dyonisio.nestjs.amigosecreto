@@ -22,11 +22,9 @@ let current: Theme = detect();
 
 export const getTheme = (): Theme => current;
 
-/** Aplica o tema atual na página. Chame antes do primeiro render (main.tsx), sem piscar. */
+/** Aplica sempre o tema claro Pop-Art Comic do Papelzin. */
 export function applyTheme() {
-  const root = document.documentElement;
-  if (current === 'system') delete root.dataset.theme;
-  else root.dataset.theme = current;
+  document.documentElement.dataset.theme = 'light';
 }
 
 export function setTheme(theme: Theme) {
