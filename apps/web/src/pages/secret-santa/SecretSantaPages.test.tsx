@@ -188,6 +188,11 @@ describe('Papelzin (Amigo Secreto / Amigo Havaiana)', () => {
 
     expect(await screen.findByText('Save your draw — link your email')).toBeInTheDocument();
 
+    // Seleciona tamanho Baby (~1 ano) no seletor de numeração
+    await userEvent.click(screen.getByRole('tab', { name: /Baby/i }));
+    await userEvent.click(screen.getByRole('button', { name: /19.*1 yr/i }));
+    expect(screen.getByLabelText('Other size')).toHaveValue('19 (Baby)');
+
     // Salva e-mail pelo banner
     await userEvent.type(screen.getByLabelText('Email'), 'carlos@example.com');
     await userEvent.click(screen.getByRole('button', { name: 'Save email' }));

@@ -23,7 +23,7 @@ import {
   GiftPreferencesForm,
   GroupMetaLine,
   RevealCard,
-  SHOE_SIZES,
+  ShoeSizePicker,
   StatusBadge,
   ThemeBadge,
   whatsappShareUrl,
@@ -953,26 +953,12 @@ export function GroupDetailPage() {
               value={editEmail}
               onChange={(e) => setEditEmail(e.target.value)}
             />
-            <div className="field">
-              <label>{m.secretSanta.fields.shoeSize}</label>
-              <div className="ss-chips">
-                {SHOE_SIZES.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className={editShoeSize === s ? 'ss-chip active' : 'ss-chip'}
-                    onClick={() => setEditShoeSize(editShoeSize === s ? '' : s)}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-              <input
-                value={editShoeSize}
-                onChange={(e) => setEditShoeSize(e.target.value)}
-                placeholder={m.secretSanta.fields.shoeSizePlaceholder}
-              />
-            </div>
+            <ShoeSizePicker
+              label={m.secretSanta.fields.shoeSize}
+              value={editShoeSize}
+              onChange={setEditShoeSize}
+              placeholder={m.secretSanta.fields.shoeSizePlaceholder}
+            />
             <Field
               label={m.secretSanta.fields.notes}
               value={editNotes}

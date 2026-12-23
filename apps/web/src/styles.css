@@ -2092,6 +2092,38 @@ a.plain:hover .row-title {
   color: #111111;
 }
 
+.ss-size-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.ss-size-tab {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 2px solid var(--border);
+  background: var(--raised);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ss-size-tab.active {
+  background: var(--comic-yellow);
+  color: #111111;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.ss-size-hint {
+  margin: -2px 0 10px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
 .ss-chips {
   display: flex;
   flex-wrap: wrap;
@@ -2100,6 +2132,9 @@ a.plain:hover .row-title {
 }
 
 .ss-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 32px;
   padding: 0 14px;
   border-radius: 999px;
@@ -2110,6 +2145,12 @@ a.plain:hover .row-title {
   font-weight: 700;
   box-shadow: var(--shadow-sm);
   cursor: pointer;
+}
+
+.ss-chip-hint {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.78;
 }
 
 .ss-chip.active {

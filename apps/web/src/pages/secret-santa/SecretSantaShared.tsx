@@ -13,15 +13,162 @@ export type QuestionsList = components['schemas']['QuestionsListDto'];
 export type SecretSantaTheme = components['schemas']['GroupSummaryDto']['theme'];
 export type SecretSantaStatus = components['schemas']['GroupSummaryDto']['status'];
 
-export const SHOE_SIZES = ['33/34', '35/36', '37/38', '39/40', '41/42', '43/44', '45/46'] as const;
+export type ShoeSizeCategory = 'adult' | 'kids' | 'baby';
+
+export interface ShoeSizeOption {
+  value: string;
+  label: string;
+  ageHintPt?: string;
+  ageHintEn?: string;
+}
+
+export const SHOE_SIZE_GROUPS: Record<ShoeSizeCategory, readonly ShoeSizeOption[]> = {
+  adult: [
+    { value: '33/34', label: '33/34' },
+    { value: '35/36', label: '35/36' },
+    { value: '37/38', label: '37/38' },
+    { value: '39/40', label: '39/40' },
+    { value: '41/42', label: '41/42' },
+    { value: '43/44', label: '43/44' },
+    { value: '45/46', label: '45/46' },
+  ],
+  kids: [
+    { value: '23/24 (Kids)', label: '23/24' },
+    { value: '25/26', label: '25/26' },
+    { value: '27/28', label: '27/28' },
+    { value: '29/30', label: '29/30' },
+    { value: '31/32', label: '31/32' },
+  ],
+  baby: [
+    { value: '17/18 (Baby)', label: '17/18', ageHintPt: '~6–12m', ageHintEn: '~6–12m' },
+    { value: '19 (Baby)', label: '19', ageHintPt: '~1 ano', ageHintEn: '~1 yr' },
+    { value: '20 (Baby)', label: '20', ageHintPt: '~1–1,5a', ageHintEn: '~1–1.5y' },
+    { value: '21 (Baby)', label: '21', ageHintPt: '~1,5–2a', ageHintEn: '~1.5–2y' },
+    { value: '22 (Baby)', label: '22', ageHintPt: '~2 anos', ageHintEn: '~2 yrs' },
+    { value: '23/24 (Baby)', label: '23/24', ageHintPt: '~2–3 anos', ageHintEn: '~2–3 yrs' },
+  ],
+};
+
+export const SHOE_SIZES = [
+  ...SHOE_SIZE_GROUPS.baby.map((o) => o.value),
+  ...SHOE_SIZE_GROUPS.kids.map((o) => o.value),
+  ...SHOE_SIZE_GROUPS.adult.map((o) => o.value),
+] as const;
+
 export const HAVAIANAS_STYLES = [
   'Tradicional',
   'Top',
   'Slim',
+  'Baby (com elástico)',
+  'Kids',
   'Slide',
   'Quadrada',
   'Brasil Logo',
 ] as const;
+
+function detectShoeCategory(value: string): ShoeSizeCategory {
+  const lower = value.trim().toLowerCase();
+  if (!lower) return 'adult';
+  if (lower.includes('baby') || lower.includes('bebê') || lower.includes('elástico')) return 'baby';
+  if (lower.includes('kids') || lower.includes('infantil')) return 'kids';
+  const match = lower.match(/^(\d{2})/);
+  if (match) {
+    const num = Number(match[1]);
+    if (num <= 22) return 'baby';
+    if (num <= 32) return 'kids';
+  }
+  return 'adult';
+}
+
+/**
+ * Seletor de numeração de Havaianas/calçado dividido em Adulto, Infantil e Baby (com elástico),
+ * além de campo livre para qualquer outro número (ex.: 15/16 ou 47/48).
+ */
+export function ShoeSizePicker({
+  label,
+  value,
+  onChange,
+  placeholder,
+  inputAriaLabel,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  inputAriaLabel?: string;
+}) {
+  const { lang } = useI18n();
+  const pt = lang === 'pt-BR';
+  const [category, setCategory] = useState<ShoeSizeCategory>(() => detectShoeCategory(value));
+
+  useEffect(() => {
+    if (value.trim()) {
+      setCategory(detectShoeCategory(value));
+    }
+  }, [value]);
+
+  const categories: Array<{ id: ShoeSizeCategory; label: string }> = [
+    { id: 'adult', label: pt ? 'Adulto (33–46)' : 'Adult (33–46)' },
+    { id: 'kids', label: pt ? 'Infantil (23–32)' : 'Kids (23–32)' },
+    { id: 'baby', label: pt ? 'Baby · c/ elástico (17–24)' : 'Baby · strap (17–24)' },
+  ];
+
+  const options = SHOE_SIZE_GROUPS[category];
+  const helperText =
+    category === 'baby'
+      ? pt
+        ? 'Linha Baby (geralmente com elástico atrás): ideal para bebês de ~6 meses a 3 anos.'
+        : 'Havaianas Baby line (with heel strap): ideal for toddlers (~6 months to 3 years).'
+      : category === 'kids'
+        ? pt
+          ? 'Linha Infantil / Kids (sem elástico atrás, do 23/24 ao 31/32).'
+          : 'Havaianas Kids line (without heel strap, 23/24 to 31/32).'
+        : null;
+
+  return (
+    <div className="field">
+      <label>{label}</label>
+      <div className="ss-size-tabs" role="tablist" aria-label={label}>
+        {categories.map((cat) => (
+          <button
+            key={cat.id}
+            type="button"
+            role="tab"
+            aria-selected={category === cat.id}
+            className={category === cat.id ? 'ss-size-tab active' : 'ss-size-tab'}
+            onClick={() => setCategory(cat.id)}
+          >
+            {cat.label}
+          </button>
+        ))}
+      </div>
+      <div className="ss-chips" role="group" aria-label={label}>
+        {options.map((opt) => {
+          const hint = pt ? opt.ageHintPt : opt.ageHintEn;
+          const active = value === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              className={active ? 'ss-chip active' : 'ss-chip'}
+              onClick={() => onChange(active ? '' : opt.value)}
+            >
+              <span>{opt.label}</span>
+              {hint && <small className="ss-chip-hint">{hint}</small>}
+            </button>
+          );
+        })}
+      </div>
+      {helperText && <p className="ss-size-hint">{helperText}</p>}
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={inputAriaLabel ?? label}
+      />
+    </div>
+  );
+}
 
 export function whatsappShareUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
@@ -191,27 +338,14 @@ export function GiftPreferencesForm({
 
           if (field.key === 'shoeSize') {
             return (
-              <div className="field" key={field.key}>
-                <label>{label}</label>
-                <div className="ss-chips" role="group" aria-label={label}>
-                  {SHOE_SIZES.map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      className={value === size ? 'ss-chip active' : 'ss-chip'}
-                      onClick={() => setPref('shoeSize', value === size ? '' : size)}
-                    >
-                      {size}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  value={value}
-                  onChange={(e) => setPref('shoeSize', e.target.value)}
-                  placeholder={m.secretSanta.fields.shoeSizePlaceholder}
-                  aria-label={m.secretSanta.preferences.customSize}
-                />
-              </div>
+              <ShoeSizePicker
+                key={field.key}
+                label={label}
+                value={value}
+                onChange={(next) => setPref('shoeSize', next)}
+                placeholder={m.secretSanta.fields.shoeSizePlaceholder}
+                inputAriaLabel={m.secretSanta.preferences.customSize}
+              />
             );
           }
 

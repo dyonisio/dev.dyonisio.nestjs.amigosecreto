@@ -607,7 +607,8 @@ const en = {
       custom: 'Custom',
     },
     themeHints: {
-      havaianas: 'Includes shoe size selector (33/34–45/46), preferred model, colors and notes.',
+      havaianas:
+        'Includes shoe size selector (Baby 17/18, Kids & Adult up to 45/46), preferred model, colors and notes.',
       classic: 'Wishlist, clothing/shoe size, gift links and notes.',
       chocolate: 'Favorite chocolates/treats and restrictions.',
       custom: 'Enable any combination of gift fields you want.',
@@ -647,7 +648,7 @@ const en = {
     },
     fields: {
       shoeSize: 'Shoe / Havaianas size',
-      shoeSizePlaceholder: 'e.g. 39/40',
+      shoeSizePlaceholder: 'e.g. 39/40 or 19 (Baby)',
       style: 'Preferred model / style',
       stylePlaceholder: 'e.g. Slim, Top, Traditional, Slide',
       favoriteColors: 'Favorite colors',
@@ -1463,7 +1464,7 @@ const ptBR: Dict = {
     },
     themeHints: {
       havaianas:
-        'Já vem com seletor de numeração (33/34 a 45/46), modelo preferido, cores e observações.',
+        'Já vem com seletor de numeração (Baby 17/18, Infantil e Adulto até 45/46), modelo preferido, cores e observações.',
       classic: 'Lista de desejos, tamanho de roupa/calçado, links e observações.',
       chocolate: 'Chocolates preferidos e restrições alimentares.',
       custom: 'Escolha livremente quais campos de presente quer coletar.',
@@ -1504,7 +1505,7 @@ const ptBR: Dict = {
     },
     fields: {
       shoeSize: 'Numeração (Havaiana / calçado)',
-      shoeSizePlaceholder: 'Ex.: 39/40',
+      shoeSizePlaceholder: 'Ex.: 39/40 ou 19 (Baby)',
       style: 'Modelo / estilo preferido',
       stylePlaceholder: 'Ex.: Slim, Top, Tradicional, Slide',
       favoriteColors: 'Cores que gosta',

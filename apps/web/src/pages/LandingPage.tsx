@@ -10,6 +10,9 @@ const STARBURST_PATH =
   'M50 3 L59 19 L76 9 L75 27 L94 26 L84 42 L99 51 L83 60 L92 77 L74 75 L73 94 L57 83 L48 98 L40 82 L22 91 L25 73 L6 73 L17 57 L2 48 L18 40 L9 22 L27 25 L28 6 L43 18 Z';
 
 const HAVAIANAS_CHIPS = [
+  '17/18 Baby',
+  '19–22 Baby',
+  '23/24–31/32 Kids',
   '33/34',
   '35/36',
   '37/38',
@@ -17,9 +20,9 @@ const HAVAIANAS_CHIPS = [
   '41/42',
   '43/44',
   '45/46',
+  'Baby (elástico)',
   'Slim',
   'Top',
-  'Tradicional',
   'Slide',
 ];
 
@@ -34,14 +37,14 @@ export default function LandingPage() {
   const bursts = pt
     ? [
         { tone: 'is-pink', fill: '#ff4d8d', top: '100%', sub: 'Grátis' },
-        { tone: 'is-cyan', fill: '#2da9ff', top: '33–46', sub: 'Havaiana' },
+        { tone: 'is-cyan', fill: '#2da9ff', top: '17–46', sub: 'Baby ao Adulto' },
         { tone: 'is-yellow', fill: '#ffd426', top: 'SOU EU!', sub: 'Sem conta' },
         { tone: 'is-white', fill: '#ffffff', top: 'SIGILO', sub: 'Total' },
         { tone: 'is-pink', fill: '#ff4d8d', top: 'Q&A', sub: 'Anônimo' },
       ]
     : [
         { tone: 'is-pink', fill: '#ff4d8d', top: '100%', sub: 'Free' },
-        { tone: 'is-cyan', fill: '#2da9ff', top: '33–46', sub: 'Havaianas' },
+        { tone: 'is-cyan', fill: '#2da9ff', top: '17–46', sub: 'Baby to Adult' },
         { tone: 'is-yellow', fill: '#ffd426', top: 'THAT’S ME', sub: 'Guest OK' },
         { tone: 'is-white', fill: '#ffffff', top: 'SECRET', sub: 'Zero leak' },
         { tone: 'is-pink', fill: '#ff4d8d', top: 'Q&A', sub: 'Anonymous' },
@@ -238,8 +241,8 @@ export default function LandingPage() {
                 </h3>
                 <p>
                   {pt
-                    ? 'Seletor rápido do 33/34 ao 45/46, modelo preferido (Top, Slim, Slide), cores favoritas e o que evitar — sempre atualizado para quem te tirou.'
-                    : 'Quick 33/34–45/46 size chips, preferred style, favorite colors and notes — always up to date for your secret friend.'}
+                    ? 'Seletor rápido do 17/18 Baby (com elástico) e Infantil até o 45/46 Adulto, modelo preferido, cores favoritas e o que evitar — sempre atualizado para quem te tirou.'
+                    : 'Quick size picker from 17/18 Baby (with strap) and Kids up to 45/46 Adult, preferred style, colors and notes — always up to date.'}
                 </p>
                 <div className="lp-panel-foot">
                   <span>{pt ? 'PRESET HAVAIANA' : 'HAVAIANAS PRESET'}</span>
@@ -367,7 +370,7 @@ export default function LandingPage() {
                     <span className="lp-cover-mini-pill">
                       {pt ? 'EDIÇÃO ESPECIAL' : 'SPECIAL ISSUE'}
                     </span>
-                    <span className="lp-cover-badge">33/34–45/46</span>
+                    <span className="lp-cover-badge">17/18–45/46</span>
                   </div>
                   <h3 className="lp-cover-title">HAVAIANA</h3>
                 </div>
@@ -377,7 +380,9 @@ export default function LandingPage() {
                   </div>
                   <ul className="lp-cover-list">
                     <li>
-                      {pt ? 'Chips clicáveis do 33/34 ao 45/46' : 'Clickable 33/34–45/46 chips'}
+                      {pt
+                        ? 'Numeração Baby (17/18), Kids e Adulto (45/46)'
+                        : 'Baby (17/18), Kids & Adult (45/46) sizes'}
                     </li>
                     <li>
                       {pt
@@ -430,8 +435,8 @@ export default function LandingPage() {
                   <span className="lp-kicker">● {pt ? 'AMIGO HAVAIANA' : 'AMIGO HAVAIANA'}</span>
                   <h3>
                     {pt
-                      ? 'DO 33/34 AO 45/46. NINGUÉM ERRA O NÚMERO.'
-                      : 'FROM 33/34 TO 45/46. ZERO WRONG SIZES.'}
+                      ? 'DO 17/18 BABY AO 45/46 ADULTO. NINGUÉM ERRA O NÚMERO.'
+                      : 'FROM 17/18 BABY TO 45/46 ADULT. ZERO WRONG SIZES.'}
                   </h3>
                 </div>
                 <p>
