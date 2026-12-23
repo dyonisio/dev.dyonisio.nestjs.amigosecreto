@@ -1,0 +1,203 @@
+{
+  "errors": {
+    "tooManyRequests": "Too many attempts. Please try again in {seconds} seconds.",
+    "validation": "Validation failed",
+    "invalidUuid": "The id must be a valid UUID",
+    "http": {
+      "400": "Bad request",
+      "401": "Authentication required",
+      "403": "You do not have permission to access this resource",
+      "404": "Resource not found",
+      "405": "Method not allowed",
+      "409": "Conflict",
+      "413": "Payload too large",
+      "415": "Unsupported media type",
+      "422": "Unprocessable entity",
+      "429": "Too many requests",
+      "500": "Internal server error",
+      "503": "Service unavailable"
+    }
+  },
+  "auth": {
+    "invalidCredentials": "Invalid email or password",
+    "userInactive": "This user is inactive",
+    "invalidRefreshToken": "Invalid or expired refresh token",
+    "sessionExpired": "Your session has ended. Please sign in again",
+    "forbidden": "You do not have permission to access this resource",
+    "emailNotVerified": "Please confirm your email address to continue",
+    "magicLinkSent": "If this email has an account, the sign-in link is on its way. Check your inbox.",
+    "invalidMagicLink": "Invalid, expired or already used link. Ask for a new one."
+  },
+  "users": {
+    "notFound": "User not found",
+    "emailTaken": "This email is already registered",
+    "cannotChangeOwnRole": "You cannot change your own role",
+    "cannotDeleteSelf": "You cannot delete your own account",
+    "sameEmail": "This is already your email",
+    "anonymized": "This account was permanently erased and can no longer be restored",
+    "alreadyHasPassword": "This user already has a password — no invite needed"
+  },
+  "account": {
+    "passwordRequired": "Confirm your current password to continue",
+    "reauthRequired": "For your security, sign in again to confirm this action",
+    "lastAdmin": "You are the only administrator. Promote someone else before deleting your account.",
+    "emailChangeRequested": "We sent a confirmation link to {email}. The change takes effect after you confirm it."
+  },
+  "sessions": {
+    "notFound": "Session not found"
+  },
+  "files": {
+    "notFound": "File not found",
+    "invalidType": "File type not allowed. Allowed: {allowed}",
+    "tooLarge": "File too large. Maximum: {maxMb} MB",
+    "notUploaded": "The file has not been uploaded yet",
+    "invalidContent": "The file content does not match its type",
+    "invalidFile": "Invalid file: send a completed upload of the right kind",
+    "invalidUploadPolicy": "Invalid or expired upload authorization",
+    "invalidDownloadLink": "Invalid or expired download link",
+    "tooManyPending": "Too many unfinished uploads. Complete or delete them before starting new ones.",
+    "dailyLimit": "You reached the limit of {limit} uploads in 24 hours. Try again later.",
+    "storageLimit": "Your {limitMb} MB of storage is full. Delete files you no longer use before uploading more."
+  },
+  "password": {
+    "invalidResetToken": "Invalid or expired token",
+    "wrongCurrentPassword": "The current password is incorrect",
+    "forgotRequested": "If the email is registered, you will receive the instructions shortly.",
+    "resetDone": "Password reset successfully.",
+    "notSet": "Your account has no password yet. Use \"forgot password\" to create one",
+    "alreadySet": "Your account already has a password. To change it, use the current one."
+  },
+  "emailVerification": {
+    "invalidToken": "Invalid or expired confirmation link",
+    "alreadyVerified": "This email is already verified",
+    "verified": "Email confirmed successfully.",
+    "sent": "We sent a new confirmation link to your email."
+  },
+  "twoFactor": {
+    "alreadyEnabled": "Two-factor authentication is already enabled",
+    "notSetUp": "Start the setup first (POST /auth/2fa/setup)",
+    "notEnabled": "Two-factor authentication is not enabled",
+    "invalidCode": "Invalid or already used code",
+    "invalidChallenge": "Your sign-in attempt expired. Please sign in again",
+    "codeRequired": "Enter the code from your authenticator app to continue"
+  },
+  "social": {
+    "unknownProvider": "Unknown sign-in provider",
+    "providerNotConfigured": "This sign-in provider is not enabled",
+    "invalidToken": "Could not verify your sign-in with the provider. Please try again",
+    "emailRequired": "The provider did not share your email address",
+    "emailNotVerified": "Your email is not verified with the provider",
+    "identityNotFound": "This sign-in method is not linked to your account",
+    "lastLoginMethod": "You cannot remove your only sign-in method. Set a password first"
+  },
+  "payments": {
+    "planNotFound": "Plan not found",
+    "unavailable": "Payments are not available for this plan right now",
+    "providerUnavailable": "This payment platform is not available for this plan",
+    "chooseProvider": "Choose how you want to pay",
+    "providerFailed": "The payment platform did not respond. Please try again",
+    "invalidWebhook": "Invalid payment notification",
+    "alreadySubscribed": "You already have an active subscription to this plan",
+    "alreadyPurchased": "You already own this plan",
+    "notFound": "Purchase not found",
+    "subscriptionNotFound": "Subscription not found",
+    "planExists": "A plan with this id already exists",
+    "alreadyLifetime": "You already have Pro for life: there is nothing else to buy",
+    "notRefundable": "This payment cannot be refunded here (only paid one-time purchases; for subscriptions, cancel with refund)",
+    "cancelModeUnavailable": "This platform cannot cancel the subscription this way",
+    "grantPeriod": "Choose how many months, or an end date in the future",
+    "grantNotFound": "This user has no active courtesy",
+    "grantHasSubscription": "This user already pays a subscription. Cancel it first, or wait for it to end"
+  },
+  "passkeys": {
+    "challengeExpired": "This passkey request expired. Please try again",
+    "verificationFailed": "The passkey could not be verified. Please try again",
+    "alreadyRegistered": "This passkey is already on your account",
+    "limit": "You can have at most {max} passkeys. Remove one first",
+    "invalid": "This passkey is not valid for this site",
+    "notFound": "Passkey not found",
+    "none": "This account has no passkeys"
+  },
+  "validation": {
+    "isEmail": "{field} must be a valid email",
+    "isNotEmpty": "{field} must not be empty",
+    "isString": "{field} must be a string",
+    "isBoolean": "{field} must be true or false",
+    "isInt": "{field} must be an integer",
+    "isUuid": "{field} must be a valid UUID",
+    "isEnum": "{field} must be one of: {values}",
+    "isIn": "{field} must be one of: {values}",
+    "minLength": "{field} must be at least {min} characters long",
+    "maxLength": "{field} must be at most {max} characters long",
+    "min": "{field} must be greater than or equal to {min}",
+    "max": "{field} must be less than or equal to {max}",
+    "strongPassword": "{field} must contain at least one letter and one number",
+    "whitelistValidation": "The field {field} is not allowed",
+    "invalid": "{field} is invalid",
+    "twoFactorCode": "{field} must be a 6-digit code or a recovery code (ABCD-EFGH)",
+    "personName": "{field} may only contain letters, spaces, apostrophes, hyphens and dots",
+    "passwordTooLong": "{field} is too long (at most 72 bytes — accented letters count double)",
+    "planId": "{field} must have 2 to 40 lowercase letters, numbers or hyphens"
+  },
+  "fields": {
+    "name": "name",
+    "email": "email",
+    "password": "password",
+    "currentPassword": "current password",
+    "newPassword": "new password",
+    "role": "role",
+    "isActive": "active",
+    "token": "token",
+    "refreshToken": "refresh token",
+    "page": "page",
+    "limit": "limit",
+    "search": "search",
+    "sortBy": "sort field",
+    "order": "order",
+    "locale": "language",
+    "code": "code",
+    "twoFactorToken": "two-factor token",
+    "purpose": "purpose",
+    "contentType": "content type",
+    "size": "size",
+    "fileId": "file",
+    "newEmail": "new email",
+    "amount": "price",
+    "nameEn": "name (English)",
+    "namePt": "name (Portuguese)",
+    "descriptionEn": "description (English)",
+    "descriptionPt": "description (Portuguese)",
+    "kind": "type",
+    "interval": "billing cycle",
+    "sortOrder": "order"
+  },
+  "mail": {
+    "subjects": {
+      "welcome": "Welcome to {appName}!",
+      "verifyEmail": "Confirm your email",
+      "forgotPassword": "Reset your password",
+      "passwordChanged": "Your password was changed",
+      "roleChanged": "Your permissions were updated",
+      "newLogin": "New sign-in to your account",
+      "twoFactorEnabled": "Two-step verification turned on",
+      "twoFactorDisabled": "Two-step verification turned off",
+      "socialLinked": "{provider} was linked to your account",
+      "passkeyAdded": "A passkey was added to your account",
+      "emailChanged": "Your account email was changed",
+      "accountDeleted": "Your account was deleted",
+      "accountCreated": "Your {appName} account is ready",
+      "magicLink": "Your sign-in link for {appName}",
+      "paymentConfirmed": "Payment confirmed: welcome to Pro",
+      "paymentRefunded": "Your refund is on its way",
+      "subscriptionCanceled": "Your subscription was canceled",
+      "courtesyGiven": "You got courtesy Pro",
+      "courtesyExtended": "Your courtesy Pro was extended",
+      "courtesyEnding": "Your courtesy Pro ends soon"
+    }
+  },
+  "roles": {
+    "admin": "Administrator",
+    "manager": "Manager",
+    "user": "User"
+  }
+}
