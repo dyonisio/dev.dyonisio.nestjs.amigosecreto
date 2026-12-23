@@ -41,6 +41,7 @@ import {
 } from './dto/secret-santa.dto';
 import {
   ClaimResultDto,
+  DrawAuditDto,
   ExclusionDto,
   FamilyGroupDto,
   GroupDetailDto,
@@ -186,12 +187,16 @@ export class SecretSantaService {
       throw new ForbiddenException(i18nKey('secretSanta.notMember'));
     }
 
-    const exclusions = isOwner
-      ? await this.exclusions.find({ where: { groupId }, order: { createdAt: 'ASC' } })
-      : [];
+    const allExclusions =
+      isOwner || group.status !== 'open'
+        ? await this.exclusions.find({ where: { groupId }, order: { createdAt: 'ASC' } })
+        : [];
+    const exclusions = isOwner ? allExclusions : [];
     const names = new Map(participants.map((p) => [p.id, p.displayName]));
     const byId = new Map(participants.map((p) => [p.id, p]));
     const assignedTo = mine?.assignedToId ? (byId.get(mine.assignedToId) ?? null) : null;
+    const drawAudit =
+      group.status !== 'open' ? this.auditDraw(group, participants, allExclusions) : null;
 
     return {
       id: group.id,
@@ -219,6 +224,7 @@ export class SecretSantaService {
         ? (group.familyGroups ?? []).map((f) => FamilyGroupDto.from(f, names))
         : [],
       myParticipant: mine ? MyParticipantDto.from(mine, assignedTo) : null,
+      drawAudit,
       createdAt: group.createdAt,
     };
   }
@@ -272,6 +278,104 @@ export class SecretSantaService {
     return this.getGroupDetail(groupId, userId);
   }
 
+  /**
+   * Duplica um grupo (nomes, preferências, famílias e restrições) para testar o sorteio
+   * ou reutilizar no próximo ano, sem copiar resultados nem perguntas anônimas.
+   */
+  async duplicateGroup(groupId: string, user: User): Promise<GroupDetailDto> {
+    const source = await this.requireOwner(groupId, user.id);
+    const [sourceParticipants, sourceExclusions] = await Promise.all([
+      this.participants.find({ where: { groupId: source.id }, order: { createdAt: 'ASC' } }),
+      this.exclusions.find({ where: { groupId: source.id }, order: { createdAt: 'ASC' } }),
+    ]);
+
+    const suffix = ' (cópia)';
+    const baseName =
+      source.name.length + suffix.length > 120
+        ? source.name.slice(0, 120 - suffix.length).trimEnd()
+        : source.name;
+    const copyName = `${baseName}${suffix}`;
+
+    const newGroup = await this.groups.save(
+      this.groups.create({
+        ownerId: user.id,
+        name: copyName,
+        description: source.description,
+        theme: source.theme,
+        status: 'open',
+        eventDate: source.eventDate,
+        eventLocation: source.eventLocation,
+        budgetMinCents: source.budgetMinCents,
+        budgetMaxCents: source.budgetMaxCents,
+        inviteCode: randomBytes(8).toString('base64url'),
+        allowSelfJoin: source.allowSelfJoin,
+        requireGiftInfo: source.requireGiftInfo,
+        giftFields: source.giftFields.map((f) => ({ ...f })),
+        familyGroups: [],
+        drawnAt: null,
+      }),
+    );
+
+    const idMap = new Map<string, string>();
+    const clonedParticipants: SecretSantaParticipant[] = [];
+    for (const p of sourceParticipants) {
+      const isOrganizerSelf = p.userId === user.id;
+      const rawToken = isOrganizerSelf ? null : randomBytes(24).toString('base64url');
+      const cloned = this.participants.create({
+        groupId: newGroup.id,
+        userId: isOrganizerSelf ? user.id : null,
+        displayName: p.displayName,
+        nickname: p.nickname,
+        contactEmail: isOrganizerSelf ? user.email : p.contactEmail,
+        claimStatus: isOrganizerSelf ? 'claimed' : 'unclaimed',
+        accessTokenHash: rawToken ? sha256(rawToken) : null,
+        accessTokenEncrypted: rawToken ? this.encryption.encrypt(rawToken) : null,
+        giftPreferences: p.giftPreferences ? { ...p.giftPreferences } : null,
+        giftInfoCompleted: p.giftInfoCompleted,
+      });
+      clonedParticipants.push(cloned);
+    }
+
+    if (clonedParticipants.length > 0) {
+      const savedParticipants = await this.participants.save(clonedParticipants);
+      for (let i = 0; i < sourceParticipants.length; i++) {
+        idMap.set(sourceParticipants[i].id, savedParticipants[i].id);
+      }
+    }
+
+    if (source.familyGroups && source.familyGroups.length > 0) {
+      newGroup.familyGroups = source.familyGroups
+        .map((fam) => ({
+          id: randomUUID(),
+          name: fam.name,
+          participantIds: fam.participantIds
+            .map((oldId) => idMap.get(oldId))
+            .filter((mapped): mapped is string => Boolean(mapped)),
+        }))
+        .filter((fam) => fam.participantIds.length >= 2);
+      await this.groups.save(newGroup);
+    }
+
+    const clonedExclusions = sourceExclusions
+      .map((ex) => {
+        const participantId = idMap.get(ex.participantId);
+        const excludedParticipantId = idMap.get(ex.excludedParticipantId);
+        if (!participantId || !excludedParticipantId) return null;
+        return this.exclusions.create({
+          groupId: newGroup.id,
+          participantId,
+          excludedParticipantId,
+        });
+      })
+      .filter((item): item is SecretSantaExclusion => item !== null);
+
+    if (clonedExclusions.length > 0) {
+      await this.exclusions.save(clonedExclusions);
+    }
+
+    return this.getGroupDetail(newGroup.id, user.id);
+  }
+
   async deleteGroup(groupId: string, userId: string): Promise<void> {
     await this.requireOwner(groupId, userId);
     await this.groups.delete({ id: groupId });
@@ -287,6 +391,9 @@ export class SecretSantaService {
     const group = await this.requireOwner(groupId, userId);
     if (group.status === 'finished') {
       throw new BadRequestException(i18nKey('secretSanta.groupFinished'));
+    }
+    if (group.status !== 'open') {
+      throw new BadRequestException(i18nKey('secretSanta.groupAlreadyDrawn'));
     }
 
     const created: SecretSantaParticipant[] = [];
@@ -1302,6 +1409,76 @@ export class SecretSantaService {
       return `${this.frontendUrl}/p/${encodeURIComponent(raw)}`;
     }
     return `${this.frontendUrl}/c/${group.inviteCode}`;
+  }
+
+  /**
+   * Auditoria matemática sem spoiler do sorteio gravado no banco:
+   * confirma que todos tiraram alguém, ninguém foi repetido, ninguém se tirou
+   * e nenhuma família ou restrição foi violada — sem expor nenhum par.
+   */
+  private auditDraw(
+    group: SecretSantaGroup,
+    participants: SecretSantaParticipant[],
+    exclusions: SecretSantaExclusion[],
+  ): DrawAuditDto {
+    const idSet = new Set(participants.map((p) => p.id));
+    const forbiddenPairs = new Set<string>();
+    for (const ex of exclusions) {
+      forbiddenPairs.add(`${ex.participantId}->${ex.excludedParticipantId}`);
+    }
+    for (const fam of group.familyGroups ?? []) {
+      const members = fam.participantIds.filter((pid) => idSet.has(pid));
+      for (let i = 0; i < members.length; i++) {
+        for (let j = 0; j < members.length; j++) {
+          if (i !== j) forbiddenPairs.add(`${members[i]}->${members[j]}`);
+        }
+      }
+    }
+
+    const receiverCounts = new Map<string, number>();
+    let assignedCount = 0;
+    let unassignedCount = 0;
+    let selfDrawsCount = 0;
+    let ruleViolationsCount = 0;
+
+    for (const p of participants) {
+      const targetId = p.assignedToId;
+      if (!targetId || !idSet.has(targetId)) {
+        unassignedCount++;
+        continue;
+      }
+      assignedCount++;
+      receiverCounts.set(targetId, (receiverCounts.get(targetId) ?? 0) + 1);
+      if (targetId === p.id) selfDrawsCount++;
+      if (forbiddenPairs.has(`${p.id}->${targetId}`)) ruleViolationsCount++;
+    }
+
+    const uniqueReceiversCount = receiverCounts.size;
+    let duplicateReceiversCount = 0;
+    for (const count of receiverCounts.values()) {
+      if (count > 1) duplicateReceiversCount += count - 1;
+    }
+
+    const totalParticipants = participants.length;
+    const valid =
+      totalParticipants >= 3 &&
+      assignedCount === totalParticipants &&
+      uniqueReceiversCount === totalParticipants &&
+      duplicateReceiversCount === 0 &&
+      unassignedCount === 0 &&
+      selfDrawsCount === 0 &&
+      ruleViolationsCount === 0;
+
+    return {
+      valid,
+      totalParticipants,
+      assignedCount,
+      uniqueReceiversCount,
+      duplicateReceiversCount,
+      unassignedCount,
+      selfDrawsCount,
+      ruleViolationsCount,
+    };
   }
 
   private async resetDrawState(groupId: string): Promise<void> {

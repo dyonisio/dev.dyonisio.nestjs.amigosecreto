@@ -304,8 +304,39 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .expect(201);
 
     expect(drawnGroup.body.status).toBe('drawn');
+    expect(drawnGroup.body.drawAudit).toEqual({
+      valid: true,
+      totalParticipants: 4,
+      assignedCount: 4,
+      uniqueReceiversCount: 4,
+      duplicateReceiversCount: 0,
+      unassignedCount: 0,
+      selfDrawsCount: 0,
+      ruleViolationsCount: 0,
+    });
     expect(drawnGroup.body.myParticipant.revealed).toBe(false);
     expect(drawnGroup.body.myParticipant.assignedTo).toBeNull();
+
+    // Não permite adicionar participante novo enquanto o sorteio está fechado
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ participants: [{ displayName: 'Intruso' }] })
+      .expect(400);
+
+    // Duplica o grupo inteiro (nomes, numerações e famílias) em um novo sorteio aberto para testes!
+    const duplicated = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/duplicate`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+    expect(duplicated.body.id).not.toBe(groupId);
+    expect(duplicated.body.name).toBe('Amigo Havaiana 2026 (cópia)');
+    expect(duplicated.body.status).toBe('open');
+    expect(duplicated.body.drawAudit).toBeNull();
+    expect(duplicated.body.participants).toHaveLength(4);
+    expect(duplicated.body.familyGroups).toHaveLength(1);
+    expect(duplicated.body.familyGroups[0].name).toBe('Família Ana & João');
+    expect(duplicated.body.familyGroups[0].members).toHaveLength(2);
     // Garante que nenhum participante na listagem vaza assignedToId
     for (const p of drawnGroup.body.participants) {
       expect(p.assignedToId).toBeUndefined();

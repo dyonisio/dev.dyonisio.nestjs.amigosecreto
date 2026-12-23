@@ -6193,6 +6193,89 @@
         ]
       }
     },
+    "/api/v1/secret-santa/groups/{id}/duplicate": {
+      "post": {
+        "operationId": "SecretSantaController_duplicateGroup_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Duplicate a group with its participants, gift preferences, families and restrictions (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
     "/api/v1/secret-santa/groups/{id}/participants": {
       "post": {
         "operationId": "SecretSantaController_addParticipants_v1",
@@ -12027,6 +12110,46 @@
           "assignedTo"
         ]
       },
+      "DrawAuditDto": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "description": "True when every integrity check passes with zero issues"
+          },
+          "totalParticipants": {
+            "type": "number"
+          },
+          "assignedCount": {
+            "type": "number"
+          },
+          "uniqueReceiversCount": {
+            "type": "number"
+          },
+          "duplicateReceiversCount": {
+            "type": "number"
+          },
+          "unassignedCount": {
+            "type": "number"
+          },
+          "selfDrawsCount": {
+            "type": "number"
+          },
+          "ruleViolationsCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "valid",
+          "totalParticipants",
+          "assignedCount",
+          "uniqueReceiversCount",
+          "duplicateReceiversCount",
+          "unassignedCount",
+          "selfDrawsCount",
+          "ruleViolationsCount"
+        ]
+      },
       "GroupDetailDto": {
         "type": "object",
         "properties": {
@@ -12130,6 +12253,16 @@
               }
             ]
           },
+          "drawAudit": {
+            "nullable": true,
+            "description": "Spoiler-free integrity audit of the current draw (populated when drawn/finished)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DrawAuditDto"
+              }
+            ]
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -12157,6 +12290,7 @@
           "exclusions",
           "familyGroups",
           "myParticipant",
+          "drawAudit",
           "createdAt"
         ]
       },

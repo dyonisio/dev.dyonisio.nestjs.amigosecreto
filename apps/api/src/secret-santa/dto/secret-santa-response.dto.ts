@@ -374,6 +374,32 @@ export class GroupSummaryDto {
   }
 }
 
+export class DrawAuditDto {
+  @ApiProperty({ description: 'True when every integrity check passes with zero issues' })
+  valid: boolean;
+
+  @ApiProperty()
+  totalParticipants: number;
+
+  @ApiProperty()
+  assignedCount: number;
+
+  @ApiProperty()
+  uniqueReceiversCount: number;
+
+  @ApiProperty()
+  duplicateReceiversCount: number;
+
+  @ApiProperty()
+  unassignedCount: number;
+
+  @ApiProperty()
+  selfDrawsCount: number;
+
+  @ApiProperty()
+  ruleViolationsCount: number;
+}
+
 export class GroupDetailDto {
   @ApiProperty()
   id: string;
@@ -437,6 +463,13 @@ export class GroupDetailDto {
 
   @ApiProperty({ nullable: true, type: MyParticipantDto })
   myParticipant: MyParticipantDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: DrawAuditDto,
+    description: 'Spoiler-free integrity audit of the current draw (populated when drawn/finished)',
+  })
+  drawAudit: DrawAuditDto | null;
 
   @ApiProperty()
   createdAt: Date;

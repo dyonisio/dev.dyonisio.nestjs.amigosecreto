@@ -99,6 +99,20 @@ export class SecretSantaController {
     return this.service.updateGroup(id, userId, dto);
   }
 
+  @Post('groups/:id/duplicate')
+  @ApiOperation({
+    summary:
+      'Duplicate a group with its participants, gift preferences, families and restrictions (organizer only)',
+  })
+  @ApiCreatedResponse({ type: GroupDetailDto })
+  @ApiErrors([403, 'Organizer only'], [404, 'Group not found'])
+  duplicateGroup(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser() user: User,
+  ): Promise<GroupDetailDto> {
+    return this.service.duplicateGroup(id, user);
+  }
+
   @Delete('groups/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a group (organizer only)' })

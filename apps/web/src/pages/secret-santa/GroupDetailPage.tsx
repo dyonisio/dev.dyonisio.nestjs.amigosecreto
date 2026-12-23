@@ -261,6 +261,18 @@ export function GroupDetailPage() {
     });
   };
 
+  const handleDuplicateGroup = () => {
+    setNotice(null);
+    void action.run(async () => {
+      const { data, error } = await api.POST('/api/v1/secret-santa/groups/{id}/duplicate', {
+        params: { path: { id: group.id } },
+      });
+      if (error || !data) throw error;
+      setNotice(m.secretSanta.manage.duplicateSuccess);
+      navigate(`/groups/${data.id}`);
+    });
+  };
+
   const handleDeleteGroup = () => {
     void action.run(async () => {
       const { error } = await api.DELETE('/api/v1/secret-santa/groups/{id}', {
@@ -336,9 +348,21 @@ export function GroupDetailPage() {
           </span>
         }
         actions={
-          <Link className="button ghost" to="/groups">
-            <Icon name="back" /> {m.secretSanta.title}
-          </Link>
+          <>
+            {group.isOwner && (
+              <button
+                type="button"
+                className="ghost"
+                disabled={action.busy}
+                onClick={handleDuplicateGroup}
+              >
+                <Icon name="copy" /> {m.secretSanta.manage.duplicateGroup}
+              </button>
+            )}
+            <Link className="button ghost" to="/groups">
+              <Icon name="back" /> {m.secretSanta.title}
+            </Link>
+          </>
         }
       />
 
@@ -517,7 +541,91 @@ export function GroupDetailPage() {
             </section>
           )}
 
-          {group.isOwner && group.status !== 'finished' && (
+          {group.drawAudit && (
+            <section
+              className={
+                group.drawAudit.valid ? 'card ss-audit-card is-ok' : 'card ss-audit-card is-bad'
+              }
+            >
+              <div className="card-head">
+                <div>
+                  <h2>{m.secretSanta.manage.auditTitle}</h2>
+                </div>
+                <Badge tone={group.drawAudit.valid ? 'success' : 'danger'}>
+                  {group.drawAudit.valid
+                    ? m.secretSanta.manage.auditValidBadge
+                    : m.secretSanta.manage.auditInvalidBadge}
+                </Badge>
+              </div>
+              <ul className="ss-audit-list">
+                <li>
+                  <span
+                    className={
+                      group.drawAudit.unassignedCount === 0 ? 'ss-audit-dot ok' : 'ss-audit-dot bad'
+                    }
+                    aria-hidden="true"
+                  >
+                    {group.drawAudit.unassignedCount === 0 ? '✓' : '!'}
+                  </span>
+                  {f(m.secretSanta.manage.auditAssigned, {
+                    done: String(group.drawAudit.assignedCount),
+                    total: String(group.drawAudit.totalParticipants),
+                  })}
+                </li>
+                <li>
+                  <span
+                    className={
+                      group.drawAudit.duplicateReceiversCount === 0 &&
+                      group.drawAudit.uniqueReceiversCount === group.drawAudit.totalParticipants
+                        ? 'ss-audit-dot ok'
+                        : 'ss-audit-dot bad'
+                    }
+                    aria-hidden="true"
+                  >
+                    {group.drawAudit.duplicateReceiversCount === 0 &&
+                    group.drawAudit.uniqueReceiversCount === group.drawAudit.totalParticipants
+                      ? '✓'
+                      : '!'}
+                  </span>
+                  {f(m.secretSanta.manage.auditUnique, {
+                    done: String(group.drawAudit.uniqueReceiversCount),
+                    total: String(group.drawAudit.totalParticipants),
+                    dup: String(group.drawAudit.duplicateReceiversCount),
+                  })}
+                </li>
+                <li>
+                  <span
+                    className={
+                      group.drawAudit.selfDrawsCount === 0 ? 'ss-audit-dot ok' : 'ss-audit-dot bad'
+                    }
+                    aria-hidden="true"
+                  >
+                    {group.drawAudit.selfDrawsCount === 0 ? '✓' : '!'}
+                  </span>
+                  {f(m.secretSanta.manage.auditNoSelf, {
+                    n: String(group.drawAudit.selfDrawsCount),
+                  })}
+                </li>
+                <li>
+                  <span
+                    className={
+                      group.drawAudit.ruleViolationsCount === 0
+                        ? 'ss-audit-dot ok'
+                        : 'ss-audit-dot bad'
+                    }
+                    aria-hidden="true"
+                  >
+                    {group.drawAudit.ruleViolationsCount === 0 ? '✓' : '!'}
+                  </span>
+                  {f(m.secretSanta.manage.auditRules, {
+                    n: String(group.drawAudit.ruleViolationsCount),
+                  })}
+                </li>
+              </ul>
+            </section>
+          )}
+
+          {group.isOwner && group.status === 'open' && (
             <section className="card">
               <div className="card-head">
                 <h2>{m.secretSanta.manage.addTitle}</h2>
@@ -992,6 +1100,14 @@ export function GroupDetailPage() {
                     {m.secretSanta.manage.reopenButton}
                   </button>
                 )}
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={action.busy}
+                  onClick={handleDuplicateGroup}
+                >
+                  <Icon name="copy" /> {m.secretSanta.manage.duplicateGroup}
+                </button>
                 <button
                   type="button"
                   className="danger"

@@ -92,6 +92,7 @@ describe('Papelzin (Amigo Secreto / Amigo Havaiana)', () => {
         giftBought: false,
         assignedTo: null,
       },
+      drawAudit: null,
       createdAt: '2026-12-01T00:00:00.000Z',
     };
 

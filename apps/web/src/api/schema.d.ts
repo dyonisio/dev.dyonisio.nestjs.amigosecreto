@@ -1298,6 +1298,23 @@ export interface paths {
         patch: operations["SecretSantaController_updateGroup_v1"];
         trace?: never;
     };
+    "/api/v1/secret-santa/groups/{id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate a group with its participants, gift preferences, families and restrictions (organizer only) */
+        post: operations["SecretSantaController_duplicateGroup_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/secret-santa/groups/{id}/participants": {
         parameters: {
             query?: never;
@@ -2850,6 +2867,17 @@ export interface components {
             /** @description Populated only after the group is drawn AND this participant clicks reveal */
             assignedTo: components["schemas"]["AssignedTargetDto"] | null;
         };
+        DrawAuditDto: {
+            /** @description True when every integrity check passes with zero issues */
+            valid: boolean;
+            totalParticipants: number;
+            assignedCount: number;
+            uniqueReceiversCount: number;
+            duplicateReceiversCount: number;
+            unassignedCount: number;
+            selfDrawsCount: number;
+            ruleViolationsCount: number;
+        };
         GroupDetailDto: {
             id: string;
             name: string;
@@ -2876,6 +2904,8 @@ export interface components {
             exclusions: components["schemas"]["ExclusionDto"][];
             familyGroups: components["schemas"]["FamilyGroupDto"][];
             myParticipant: components["schemas"]["MyParticipantDto"] | null;
+            /** @description Spoiler-free integrity audit of the current draw (populated when drawn/finished) */
+            drawAudit: components["schemas"]["DrawAuditDto"] | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -6944,6 +6974,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Missing, invalid or expired token, or the session was ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Organizer only */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Group not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SecretSantaController_duplicateGroup_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language for error messages */
+                "Accept-Language"?: "en" | "pt-BR";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupDetailDto"];
                 };
             };
             /** @description Missing, invalid or expired token, or the session was ended */
