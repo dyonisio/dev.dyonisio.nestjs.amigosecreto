@@ -1,6 +1,6 @@
 # Deploy na AWS Lambda + API Gateway (HTTP API).
 # Guia completo: docs/DEPLOY_AWS_LAMBDA.md
-service: nestjs-base-api
+service: papelzin-api
 
 frameworkVersion: '3'
 
@@ -20,7 +20,7 @@ provider:
     NODE_ENV: production
     NODE_OPTIONS: --enable-source-maps
     # Nome do produto (2FA, e-mails, Swagger). No GitHub: variável APP_NAME (vale para o front também)
-    APP_NAME: ${param:appName, 'NestJS Base'}
+    APP_NAME: ${param:appName, 'Papelzin'}
     APP_URL: ${param:appUrl, ''}
     # Obrigatórios (sem valor padrão de propósito): defina em `params` abaixo ou com
     # --param="frontendUrl=https://app.seudominio.com" — o deploy falha se faltar.
@@ -357,7 +357,7 @@ resources:
         AlarmActions: [!Ref AlarmTopic]
         OKActions: [!Ref AlarmTopic]
 
-    # Domínio próprio da API (ex.: api.base.dyonisio.dev). Depois do deploy, aponte um CNAME
+    # Domínio próprio da API (ex.: api.papelzin.dyonisio.dev). Depois do deploy, aponte um CNAME
     # do domínio para a saída ApiDomainTarget (no Cloudflare: proxy desligado, "DNS only").
     ApiCustomDomain:
       Type: AWS::ApiGatewayV2::DomainName

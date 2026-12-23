@@ -121,7 +121,7 @@ A variável `PAYMENT_PROVIDERS` diz quais plataformas ficam ligadas, na ordem de
 ligada sem as chaves dela fica de fora, com um aviso no log.
 
 Em produção, as **chaves secretas** vão no SSM Parameter Store (como o `JWT_SECRET`), em
-`/nestjs-base-api/prod/<NOME>`, do tipo *SecureString*. O que não é segredo vai em variáveis do GitHub.
+`/papelzin-api/prod/<NOME>`, do tipo *SecureString*. O que não é segredo vai em variáveis do GitHub.
 
 | Nome | Onde (produção) | O que é |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ as outras.
 
 1. No painel da Stripe, em modo **teste**, copie a **chave secreta** (`sk_test_...`).
 2. Em **Developers → Webhooks → Add endpoint**:
-   - URL: `https://api.base.dyonisio.dev/api/v1/payments/webhooks/stripe`
+   - URL: `https://api.papelzin.dyonisio.dev/api/v1/payments/webhooks/stripe`
    - Eventos: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`,
      `customer.subscription.updated`, `customer.subscription.deleted`, `charge.refunded`.
    - O `charge.refunded` cobre o reembolso feito no painel da Stripe: a compra única vira "reembolsada", e a
@@ -171,7 +171,7 @@ Localmente, a [Stripe CLI](https://docs.stripe.com/stripe-cli) encaminha os webh
 1. Em modo **Dev**, crie uma **chave de API** (com permissão de criar produtos e cobranças). Não precisa cadastrar
    produtos: na primeira compra de cada preço a API cria o produto lá (com ciclo, se for assinatura) e guarda o id.
    Mudou o preço em `/admin/plans`, nasce outro produto; trocou a chave de Dev para produção, também.
-2. Crie o webhook apontando para `https://api.base.dyonisio.dev/api/v1/payments/webhooks/abacatepay?webhookSecret=SEU_SECRET`,
+2. Crie o webhook apontando para `https://api.papelzin.dyonisio.dev/api/v1/payments/webhooks/abacatepay?webhookSecret=SEU_SECRET`,
    com os eventos `checkout.completed`, `checkout.refunded`, `subscription.completed`, `subscription.renewed` e
    `subscription.cancelled`. O mesmo secret vai em `ABACATEPAY_WEBHOOK_SECRET`. O `checkout.refunded` cobre o
    reembolso feito pelo painel dela. A chave de API precisa também da permissão de reembolso (`REFUND:CREATE`)

@@ -50,6 +50,13 @@ export enum AuditAction {
   ADMIN_PAYMENT_REFUNDED = 'billing.payment_refunded',
   GRANT_GIVEN = 'billing.grant_given',
   GRANT_REVOKED = 'billing.grant_revoked',
+
+  // Amigo Secreto (Papelzin)
+  SECRET_SANTA_GROUP_CREATED = 'secret_santa.group_created',
+  SECRET_SANTA_DRAWN = 'secret_santa.drawn',
+  SECRET_SANTA_REDRAWN = 'secret_santa.redrawn',
+  SECRET_SANTA_CLAIM_APPROVED = 'secret_santa.claim_approved',
+  SECRET_SANTA_ACCOUNT_LINKED = 'secret_santa.account_linked',
 }
 
-export type AuditTargetType = 'user' | 'session' | 'plan';
+export type AuditTargetType = 'user' | 'session' | 'plan' | 'secret_santa_group';

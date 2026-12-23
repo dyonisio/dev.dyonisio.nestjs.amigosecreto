@@ -118,6 +118,36 @@
     "notFound": "Passkey not found",
     "none": "This account has no passkeys"
   },
+  "secretSanta": {
+    "groupNotFound": "Group not found",
+    "participantNotFound": "Participant not found",
+    "exclusionNotFound": "Restriction not found",
+    "questionNotFound": "Question not found",
+    "organizerOnly": "Only the group organizer can perform this action",
+    "notMember": "You are not a participant in this group",
+    "invalidBudgetRange": "Minimum budget cannot be greater than maximum budget",
+    "groupAlreadyDrawn": "This group has already been drawn",
+    "groupNotDrawn": "The draw has not been run yet",
+    "groupFinished": "This group is already finished",
+    "minParticipants": "Add at least 3 participants before running the draw",
+    "missingGiftInfo": "Some participants have not filled in their gift details yet ({count} pending). Confirm to draw anyway.",
+    "impossibleDraw": "No valid draw exists with the current restrictions. Remove one or more restrictions and try again.",
+    "selfExclusion": "A participant cannot be excluded from themselves",
+    "alreadyParticipating": "You are already a participant in this group",
+    "participantAlreadyClaimed": "This name has already been claimed",
+    "participantNotPending": "This participant has no pending claim request",
+    "selfJoinDisabled": "This group does not allow new self sign-ups. Claim an existing name or ask the organizer to add you.",
+    "invalidInviteCode": "Invalid invite link",
+    "invalidGuestToken": "Invalid or revoked participant link",
+    "claimPendingApproval": "Your \"That's me!\" request is still waiting for the organizer to approve",
+    "pinRequired": "Enter your PIN to access this page",
+    "invalidPin": "Incorrect PIN",
+    "pinAlreadySet": "A PIN is already set for this participant",
+    "alreadyLinked": "This participant is already linked to an account",
+    "cannotAskBeforeReveal": "Reveal who you drew before sending anonymous questions",
+    "questionAlreadyAnswered": "This question has already been answered",
+    "cannotRemoveAfterDraw": "You cannot remove participants after the draw. Redraw or reopen first."
+  },
   "validation": {
     "isEmail": "{field} must be a valid email",
     "isNotEmpty": "{field} must not be empty",
@@ -137,7 +167,8 @@
     "twoFactorCode": "{field} must be a 6-digit code or a recovery code (ABCD-EFGH)",
     "personName": "{field} may only contain letters, spaces, apostrophes, hyphens and dots",
     "passwordTooLong": "{field} is too long (at most 72 bytes — accented letters count double)",
-    "planId": "{field} must have 2 to 40 lowercase letters, numbers or hyphens"
+    "planId": "{field} must have 2 to 40 lowercase letters, numbers or hyphens",
+    "pin": "{field} must be 4 to 6 numeric digits"
   },
   "fields": {
     "name": "name",
@@ -169,7 +200,27 @@
     "descriptionPt": "description (Portuguese)",
     "kind": "type",
     "interval": "billing cycle",
-    "sortOrder": "order"
+    "sortOrder": "order",
+    "displayName": "display name",
+    "nickname": "nickname",
+    "contactEmail": "email",
+    "description": "description",
+    "theme": "theme",
+    "eventDate": "event date",
+    "eventLocation": "location",
+    "budgetMinCents": "minimum budget",
+    "budgetMaxCents": "maximum budget",
+    "shoeSize": "shoe size",
+    "style": "style",
+    "favoriteColors": "favorite colors",
+    "avoidColors": "colors to avoid",
+    "clothingSize": "clothing size",
+    "wishlist": "wishlist",
+    "links": "links",
+    "notes": "notes",
+    "question": "question",
+    "answer": "answer",
+    "pin": "PIN"
   },
   "mail": {
     "subjects": {
@@ -192,7 +243,11 @@
       "subscriptionCanceled": "Your subscription was canceled",
       "courtesyGiven": "You got courtesy Pro",
       "courtesyExtended": "Your courtesy Pro was extended",
-      "courtesyEnding": "Your courtesy Pro ends soon"
+      "courtesyEnding": "Your courtesy Pro ends soon",
+      "secretSantaDrawn": "The draw for {groupName} is ready!",
+      "secretSantaQuestion": "New anonymous question in {groupName}",
+      "secretSantaAnswer": "Your secret friend answered in {groupName}",
+      "secretSantaLinkEmail": "Save your access to {groupName} on {appName}"
     }
   },
   "roles": {

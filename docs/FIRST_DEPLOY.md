@@ -74,7 +74,7 @@ Para começar, a A é razoável. Quando houver usuários reais, migre para a B.
 Versão 14 ou anterior:
 
 1. **RDS → Parameter groups → Create parameter group**: *Engine type* PostgreSQL, *family* igual à versão do banco
-   (ex.: `postgres14`), *Type* **DB Parameter Group** (ou *DB Cluster Parameter Group* se for Aurora), nome `nestjs-base-api-postgres`.
+   (ex.: `postgres14`), *Type* **DB Parameter Group** (ou *DB Cluster Parameter Group* se for Aurora), nome `papelzin-api-postgres`.
 2. Abra o grupo → **Edit** → busque `rds.force_ssl` → valor **`1`** → **Save changes**.
 3. **Databases → seu banco → Modify → Additional configuration → DB parameter group** → escolha o grupo → **Continue** →
    **Apply immediately** → **Modify DB instance**.
@@ -89,7 +89,7 @@ A API já conecta com TLS e **confere o certificado** do RDS — ninguém no cam
 
 O SSM é o "cofre" da AWS. O deploy lê os segredos de lá e os entrega à Lambda — nunca ficam no código nem no GitHub.
 
-São 6, com o nome `/nestjs-base-api/<stage>/<NOME>` (`<stage>` = `dev` ou `prod`):
+São 6, com o nome `/papelzin-api/<stage>/<NOME>` (`<stage>` = `dev` ou `prod`):
 
 | Nome | Valor |
 | --- | --- |
@@ -100,7 +100,7 @@ São 6, com o nome `/nestjs-base-api/<stage>/<NOME>` (`<stage>` = `dev` ou `prod
 | `JWT_SECRET` | gerado (abaixo) |
 | `ENCRYPTION_KEY` | gerado (abaixo), **diferente** do `JWT_SECRET` |
 
-> O prefixo `nestjs-base-api` é o `service` do `serverless.yml`. Se renomear o projeto, os nomes mudam junto.
+> O prefixo `papelzin-api` é o `service` do `serverless.yml`. Se renomear o projeto, os nomes mudam junto.
 
 Gere os dois segredos (rode **duas vezes**, um valor para cada — funciona no Git Bash):
 
@@ -111,7 +111,7 @@ openssl rand -base64 48
 Criar cada um:
 
 1. Console → **Systems Manager → Parameter Store → Create parameter** (confira a **região**).
-2. **Name:** ex. `/nestjs-base-api/prod/DB_PASSWORD` — com a barra no início, exatamente assim.
+2. **Name:** ex. `/papelzin-api/prod/DB_PASSWORD` — com a barra no início, exatamente assim.
 3. **Tier:** Standard (grátis) · **Type:** **SecureString** · **KMS key:** a padrão (`alias/aws/ssm`).
 4. **Value:** cole o valor → **Create parameter**. Repita para os 6.
 
@@ -208,9 +208,9 @@ temporária, só durante o deploy e só para o seu repositório.
 ### 4.2 Política de permissões do deploy
 
 **IAM → Policies → Create policy → aba JSON** → cole [docs/aws/github-deploy-policy.json](aws/github-deploy-policy.json)
-→ nome `nestjs-base-api-deploy` → **Create policy**.
+→ nome `papelzin-api-deploy` → **Create policy**.
 
-Ela só permite mexer em recursos cujo nome começa com `nestjs-base-api-`. Mesmo que o workflow fosse adulterado, não
+Ela só permite mexer em recursos cujo nome começa com `papelzin-api-`. Mesmo que o workflow fosse adulterado, não
 conseguiria apagar outras coisas da conta.
 
 > O editor do console às vezes marca ações válidas como "não existe" (ex.: `apigateway:TagResource`). Por isso a política
@@ -222,8 +222,8 @@ conseguiria apagar outras coisas da conta.
 2. Cole [docs/aws/github-trust-policy.json](aws/github-trust-policy.json) e troque `SEU_ACCOUNT_ID` pelo número da
    sua conta (12 dígitos, canto superior direito do console). Se o projeto foi criado com `node scripts/new-project.mjs`,
    o dono e o repositório já estão certos, com `@*` no lugar dos números; senão, troque-os pelos seus.
-3. **Next** → marque a política `nestjs-base-api-deploy` → nome `github-deploy-nestjs-base-api` → **Create role**.
-4. Abra a role e **copie o ARN** (`arn:aws:iam::123456789012:role/github-deploy-nestjs-base-api`).
+3. **Next** → marque a política `papelzin-api-deploy` → nome `github-deploy-papelzin-api` → **Create role**.
+4. Abra a role e **copie o ARN** (`arn:aws:iam::123456789012:role/github-deploy-papelzin-api`).
 
 **Sobre o `sub` (quem é o GitHub):** o GitHub se identifica como `repo:dono@ID/repositorio@ID:environment:prod` (formato
 novo, com os IDs numéricos — mais seguro: um repositório recriado com o mesmo nome tem outro ID) ou
@@ -234,7 +234,7 @@ GitHub mandar o novo (ou o contrário), o login falha com `Not authorized to per
 
 1. GitHub → **Actions** → abra a execução do Deploy → etapa **"Diagnóstico do login na AWS"** → copie a linha `sub`
    (ex.: `repo:dono@62189506/repositorio@1420175707:environment:prod`).
-2. AWS → **IAM → Roles** → `github-deploy-nestjs-base-api` → aba **Trust relationships** → **Edit trust policy**.
+2. AWS → **IAM → Roles** → `github-deploy-papelzin-api` → aba **Trust relationships** → **Edit trust policy**.
 3. Na linha com `@*`, troque pelo `sub` copiado, mudando o final `prod` para `*` (vale para `prod` e `dev`):
    `"repo:dono@62189506/repositorio@1420175707:environment:*"`.
 4. **Update policy**. Atualize também o `docs/aws/github-trust-policy.json` do repositório, para o próximo a usar o modelo.
@@ -324,7 +324,7 @@ O seed mostra a **senha gerada uma única vez** — anote. No primeiro login, tr
 ### Alternativa sem acessar o banco do seu computador
 
 Se a sua rede não alcança o banco, dá para a própria Lambda aplicar as migrations **uma vez**, depois do deploy (passo 6):
-**Lambda → `nestjs-base-api-<stage>-api` → Configuration → Environment variables → Edit** → adicione `DB_MIGRATIONS_RUN` = `true`
+**Lambda → `papelzin-api-<stage>-api` → Configuration → Environment variables → Edit** → adicione `DB_MIGRATIONS_RUN` = `true`
 → **Save** → abra `https://SEU-ENDPOINT/api/health` (a primeira requisição aplica as migrations) → **remova** a variável.
 Não deixe ligado: várias Lambdas subindo juntas tentariam migrar ao mesmo tempo. O admin (seed) ainda precisa de acesso ao banco.
 
@@ -356,7 +356,7 @@ Daqui em diante, cada deploy é só o passo 6.
 | `Invalid variable source at index ...` (Build + deploy) | Sintaxe de variável no `serverless.yml` | Valor padrão que é outra variável vai **sem** `${}`: `${param:a, param:b}` |
 | `Encountered invalid "--param" CLI option value: "x="` | Parâmetro vazio | O workflow já só envia os preenchidos; confira se está usando a versão atual do `deploy.yml` |
 | `Variáveis obrigatórias vazias no environment` | Falta `FRONTEND_URL`, `MAIL_FROM` ou `SUPPORT_EMAIL` | Crie no environment (4.4) |
-| `Value not found at "ssm" source` | O segredo não existe **onde o deploy procurou** | Confira o nome exato (`/nestjs-base-api/<stage>/...`, com a barra inicial) e a **região** (a mesma do `AWS_REGION`) |
+| `Value not found at "ssm" source` | O segredo não existe **onde o deploy procurou** | Confira o nome exato (`/papelzin-api/<stage>/...`, com a barra inicial) e a **região** (a mesma do `AWS_REGION`) |
 | `is not authorized to perform: X` / `UnauthorizedTaggingOperation` | Falta uma permissão na política do deploy | Use a versão atual de [github-deploy-policy.json](aws/github-deploy-policy.json); se a ação ainda faltar, adicione-a no bloco do serviço correspondente |
 | `... is in UPDATE_ROLLBACK_COMPLETE_CLEANUP_IN_PROGRESS state and can not be updated` | A tentativa anterior ainda está sendo desfeita | Espere o status da stack (CloudFormation) virar `UPDATE_ROLLBACK_COMPLETE` (1–5 min) e rode de novo |
 | `ROLLBACK_COMPLETE` (primeiro deploy falhou por inteiro) | Stack criada vazia | CloudFormation → a stack → **Delete** → rode o deploy de novo (não perde nada) |
@@ -376,5 +376,5 @@ Daqui em diante, cada deploy é só o passo 6.
 | **`Failed to fetch`** no navegador ao enviar o arquivo para o S3 | O bucket só aceita uploads vindos das origens do `CORS_ORIGIN` (padrão: `FRONTEND_URL`); o front rodando em outra origem (ex.: `localhost`) é barrado pelo CORS | Adicione a origem ao `CORS_ORIGIN` do environment e rode o deploy |
 | E-mails não chegam | SES em sandbox ou domínio não verificado **na região do deploy** | Passo 3; veja também a fila de falhas (DLQ) em [DEPLOY_AWS_LAMBDA.md](DEPLOY_AWS_LAMBDA.md#fila-de-e-mails) |
 
-Ver o motivo exato de uma falha do deploy: **CloudFormation → Stacks → `nestjs-base-api-<stage>` → aba Events**. A primeira linha
+Ver o motivo exato de uma falha do deploy: **CloudFormation → Stacks → `papelzin-api-<stage>` → aba Events**. A primeira linha
 com `CREATE_FAILED`/`UPDATE_FAILED` (de baixo para cima) é a causa real.

@@ -16,6 +16,11 @@ import { LoginPage } from './pages/LoginPage';
 import { CreatePasswordPage, MagicLinkPage } from './pages/MagicLinkPages';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordPages';
 import { RegisterPage } from './pages/RegisterPage';
+import { CreateGroupPage } from './pages/secret-santa/CreateGroupPage';
+import { GroupDetailPage } from './pages/secret-santa/GroupDetailPage';
+import { GroupsPage } from './pages/secret-santa/GroupsPage';
+import { GuestPortalPage } from './pages/secret-santa/GuestPortalPage';
+import { InvitePage } from './pages/secret-santa/InvitePage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 
 // A página inicial pública (e o Motion/GSAP dela) só é baixada por quem abre / sem login
@@ -38,6 +43,8 @@ export function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} /> {/* (e-mail) */}
       <Route path="/verify-email" element={<VerifyEmailPage />} /> {/* (e-mail) */}
       <Route path="/magic-link" element={<MagicLinkPage />} /> {/* (e-mail) */}
+      <Route path="/c/:code" element={<InvitePage />} />
+      <Route path="/p/:token" element={<GuestPortalPage />} />
       <Route
         path="/create-password"
         element={
@@ -64,6 +71,9 @@ export function App() {
         }
       >
         <Route path="/dashboard" element={<HomePage />} />
+        <Route path="/groups" element={<GroupsPage />} />
+        <Route path="/groups/new" element={<CreateGroupPage />} />
+        <Route path="/groups/:id" element={<GroupDetailPage />} />
         <Route path="/account" element={<ProfilePage />} />
         <Route path="/account/security" element={<SecurityPage />} /> {/* (e-mail) */}
         <Route path="/account/privacy" element={<PrivacyPage />} />

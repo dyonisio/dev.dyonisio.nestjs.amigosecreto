@@ -78,7 +78,12 @@
                 "billing.subscription_canceled",
                 "billing.payment_refunded",
                 "billing.grant_given",
-                "billing.grant_revoked"
+                "billing.grant_revoked",
+                "secret_santa.group_created",
+                "secret_santa.drawn",
+                "secret_santa.redrawn",
+                "secret_santa.claim_approved",
+                "secret_santa.account_linked"
               ]
             }
           },
@@ -5798,10 +5803,3340 @@
           "Payments"
         ]
       }
+    },
+    "/api/v1/secret-santa/groups": {
+      "get": {
+        "operationId": "SecretSantaController_listGroups_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GroupSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List groups the current user organizes or participates in",
+        "tags": [
+          "Secret Santa"
+        ]
+      },
+      "post": {
+        "operationId": "SecretSantaController_createGroup_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or invalid budget range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a new Secret Santa / Amigo Havaiana group",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}": {
+      "get": {
+        "operationId": "SecretSantaController_getGroup_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get group details, participants, and own draw status",
+        "tags": [
+          "Secret Santa"
+        ]
+      },
+      "patch": {
+        "operationId": "SecretSantaController_updateGroup_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid update",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update group settings (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      },
+      "delete": {
+        "operationId": "SecretSantaController_deleteGroup_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a group (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/participants": {
+      "post": {
+        "operationId": "SecretSantaController_addParticipants_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddParticipantsBatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ParticipantSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add one or more manual participants to the group (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/participants/{pid}": {
+      "patch": {
+        "operationId": "SecretSantaController_updateParticipant_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateParticipantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantSummaryDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Participant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a participant name, email, or gift preferences (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      },
+      "delete": {
+        "operationId": "SecretSantaController_removeParticipant_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "Group already drawn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Participant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a participant before the draw (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/participants/{pid}/invite-link": {
+      "get": {
+        "operationId": "SecretSantaController_getParticipantInviteLink_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantInviteLinkDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Participant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the personal secret link for a manual participant (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/participants/{pid}/rotate-link": {
+      "post": {
+        "operationId": "SecretSantaController_rotateParticipantLink_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantInviteLinkDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Participant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already linked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Regenerate a participant personal link and clear any PIN (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/participants/{pid}/approve-claim": {
+      "post": {
+        "operationId": "SecretSantaController_approveClaim_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No pending claim",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Participant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Approve a pending \"That is me!\" claim request (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/participants/{pid}/reject-claim": {
+      "post": {
+        "operationId": "SecretSantaController_rejectClaim_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No pending claim",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Participant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject a pending \"That is me!\" claim request (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/exclusions": {
+      "post": {
+        "operationId": "SecretSantaController_addExclusion_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExclusionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExclusionDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exclusion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Participant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a draw restriction between two participants (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/exclusions/{eid}": {
+      "delete": {
+        "operationId": "SecretSantaController_removeExclusion_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Restriction not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a draw restriction (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/draw": {
+      "post": {
+        "operationId": "SecretSantaController_drawGroup_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrawGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Draw constraints failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Run the Secret Santa draw for the group (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/redraw": {
+      "post": {
+        "operationId": "SecretSantaController_redrawGroup_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrawGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Draw constraints failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Re-run the Secret Santa draw and reset reveals (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/my-preferences": {
+      "patch": {
+        "operationId": "SecretSantaController_updateMyPreferences_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMyPreferencesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyParticipantDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update own gift preferences (shoe size, style, colors, notes)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/reveal": {
+      "post": {
+        "operationId": "SecretSantaController_revealMyAssignment_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyParticipantDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Group not drawn yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Draw/reveal who the current user got in this group",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/my-gift-status": {
+      "patch": {
+        "operationId": "SecretSantaController_updateMyGiftStatus_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGiftStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyParticipantDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Group not drawn yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Toggle whether the current user has bought the gift",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/questions": {
+      "get": {
+        "operationId": "SecretSantaController_listMyQuestions_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionsListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List anonymous questions sent to target and received from secret friend",
+        "tags": [
+          "Secret Santa"
+        ]
+      },
+      "post": {
+        "operationId": "SecretSantaController_askMyTarget_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateQuestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretSantaQuestionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Must reveal first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send an anonymous question to the person you drew",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/questions/{qid}/answer": {
+      "post": {
+        "operationId": "SecretSantaController_answerMyQuestion_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "qid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerQuestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretSantaQuestionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Question not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Answer an anonymous question received from your secret friend",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/invite/{code}/claim/{pid}": {
+      "post": {
+        "operationId": "SecretSantaController_claimAsUser_v1",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimParticipantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimResultDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invite or participant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already claimed or participating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Claim a manual participant as the signed-in user (\"That is me!\")",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/invite/{code}/join": {
+      "post": {
+        "operationId": "SecretSantaController_joinAsUser_v1",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Already drawn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Self join disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already participating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Join a group as a new signed-in participant via invite link",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/guest/{token}/link-account": {
+      "post": {
+        "operationId": "SecretSantaController_linkGuestToAccount_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-guest-pin-token",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PIN required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already linked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Permanently link a guest participant token to the signed-in account",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/invite/{code}": {
+      "get": {
+        "operationId": "SecretSantaPublicController_getPublicInvite_v1",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicInviteGroupDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid invite link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "View public group invite details and unclaimed manual names",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/invite/{code}/guest-claim/{pid}": {
+      "post": {
+        "operationId": "SecretSantaPublicController_claimAsGuest_v1",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestClaimParticipantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invite or participant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already claimed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts — see the Retry-After header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Request \"That is me!\" on a manual name without creating an account",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/invite/{code}/guest-join": {
+      "post": {
+        "operationId": "SecretSantaPublicController_joinAsGuest_v1",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestJoinGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Already drawn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Self join disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts — see the Retry-After header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Join a group without creating an account when self-join is enabled",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/guest/{token}": {
+      "get": {
+        "operationId": "SecretSantaPublicController_getGuestPortal_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-guest-pin-token",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestPortalDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Load the personal participant portal by secret link token",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/guest/{token}/pin": {
+      "post": {
+        "operationId": "SecretSantaPublicController_setGuestPin_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestPinDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestPinSessionDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Claim pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PIN already set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts — see the Retry-After header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set an optional 4-6 digit PIN to lock this guest link",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/guest/{token}/pin/verify": {
+      "post": {
+        "operationId": "SecretSantaPublicController_verifyGuestPin_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestPinDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestPinSessionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid PIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts — see the Retry-After header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Verify PIN and obtain a session token for this guest portal",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/guest/{token}/preferences": {
+      "patch": {
+        "operationId": "SecretSantaPublicController_updateGuestPreferences_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-guest-pin-token",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMyPreferencesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyParticipantDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PIN required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update guest gift preferences (shoe size, style, colors, notes)",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/guest/{token}/reveal": {
+      "post": {
+        "operationId": "SecretSantaPublicController_revealGuestAssignment_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-guest-pin-token",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyParticipantDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Group not drawn yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PIN required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Draw/reveal who this guest participant got",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/guest/{token}/gift-status": {
+      "patch": {
+        "operationId": "SecretSantaPublicController_updateGuestGiftStatus_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-guest-pin-token",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGiftStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyParticipantDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Group not drawn yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PIN required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Toggle whether the guest participant has bought the gift",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/guest/{token}/questions": {
+      "get": {
+        "operationId": "SecretSantaPublicController_listGuestQuestions_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-guest-pin-token",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionsListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List anonymous questions for this guest participant",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      },
+      "post": {
+        "operationId": "SecretSantaPublicController_askGuestTarget_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-guest-pin-token",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateQuestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretSantaQuestionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Must reveal first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PIN required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send an anonymous question to the person this guest drew",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/guest/{token}/questions/{qid}/answer": {
+      "post": {
+        "operationId": "SecretSantaPublicController_answerGuestQuestion_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "qid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-guest-pin-token",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerQuestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretSantaQuestionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PIN required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Question not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Answer an anonymous question as a guest participant",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/guest/{token}/link-email": {
+      "post": {
+        "operationId": "SecretSantaPublicController_linkGuestEmail_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-guest-pin-token",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestLinkEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestLinkEmailResultDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PIN required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts — see the Retry-After header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Save email for notifications and send an account-linking email",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
     }
   },
   "info": {
-    "title": "NestJS Base",
+    "title": "Papelzin",
     "description": "API base with JWT authentication, revocable sessions (refresh tokens), 2FA, social sign-in and permission-based access control (roles `admin`, `manager`, `user`).\n\n**Versioning:** every route is under `/api/v1`. A breaking change ships as `/api/v2` while v1 keeps working.\n\n**Localized errors:** send the `Accept-Language` header (e.g. `pt-BR`, `en`) and every error message comes back in that language.\nErrors always have the shape `{ statusCode, code, message, errors?, requestId }` — use `code` in the client, it never changes.",
     "version": "1.0.0",
     "contact": {}
@@ -5868,7 +9203,12 @@
               "billing.subscription_canceled",
               "billing.payment_refunded",
               "billing.grant_given",
-              "billing.grant_revoked"
+              "billing.grant_revoked",
+              "secret_santa.group_created",
+              "secret_santa.drawn",
+              "secret_santa.redrawn",
+              "secret_santa.claim_approved",
+              "secret_santa.account_linked"
             ],
             "example": "user.role_changed"
           },
@@ -7971,6 +11311,1341 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "GroupSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "havaianas",
+              "classic",
+              "chocolate",
+              "custom"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "drawn",
+              "finished"
+            ]
+          },
+          "eventDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "eventLocation": {
+            "type": "string",
+            "nullable": true
+          },
+          "budgetMinCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "budgetMaxCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "participantCount": {
+            "type": "number"
+          },
+          "claimedCount": {
+            "type": "number"
+          },
+          "pendingClaimCount": {
+            "type": "number"
+          },
+          "giftInfoCompletedCount": {
+            "type": "number"
+          },
+          "revealedCount": {
+            "type": "number"
+          },
+          "myParticipantId": {
+            "type": "string",
+            "nullable": true
+          },
+          "myRevealed": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "theme",
+          "status",
+          "eventDate",
+          "eventLocation",
+          "budgetMinCents",
+          "budgetMaxCents",
+          "isOwner",
+          "participantCount",
+          "claimedCount",
+          "pendingClaimCount",
+          "giftInfoCompletedCount",
+          "revealedCount",
+          "myParticipantId",
+          "myRevealed",
+          "createdAt"
+        ]
+      },
+      "GiftFieldConfigDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "shoeSize",
+              "style",
+              "favoriteColors",
+              "avoidColors",
+              "clothingSize",
+              "wishlist",
+              "links",
+              "notes"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "enabled",
+          "required"
+        ]
+      },
+      "CreateGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Amigo Havaiana da Firma 2026",
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "havaianas",
+              "classic",
+              "chocolate",
+              "custom"
+            ],
+            "default": "havaianas"
+          },
+          "eventDate": {
+            "type": "string",
+            "example": "2026-12-24T22:00:00.000Z",
+            "nullable": true
+          },
+          "eventLocation": {
+            "type": "string",
+            "example": "Casa da vó",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "budgetMinCents": {
+            "type": "number",
+            "example": 4000,
+            "description": "Minimum budget in cents",
+            "nullable": true
+          },
+          "budgetMaxCents": {
+            "type": "number",
+            "example": 8000,
+            "description": "Maximum budget in cents",
+            "nullable": true
+          },
+          "allowSelfJoin": {
+            "type": "boolean",
+            "default": true
+          },
+          "requireGiftInfo": {
+            "type": "boolean",
+            "default": true
+          },
+          "giftFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftFieldConfigDto"
+            }
+          },
+          "includeOwnerAsParticipant": {
+            "type": "boolean",
+            "default": true,
+            "description": "Automatically add the organizer as a participant"
+          },
+          "ownerDisplayName": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "GiftFieldConfigResponseDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "shoeSize",
+              "style",
+              "favoriteColors",
+              "avoidColors",
+              "clothingSize",
+              "wishlist",
+              "links",
+              "notes"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "enabled",
+          "required"
+        ]
+      },
+      "GiftPreferencesResponseDto": {
+        "type": "object",
+        "properties": {
+          "shoeSize": {
+            "type": "string",
+            "nullable": true
+          },
+          "style": {
+            "type": "string",
+            "nullable": true
+          },
+          "favoriteColors": {
+            "type": "string",
+            "nullable": true
+          },
+          "avoidColors": {
+            "type": "string",
+            "nullable": true
+          },
+          "clothingSize": {
+            "type": "string",
+            "nullable": true
+          },
+          "wishlist": {
+            "type": "string",
+            "nullable": true
+          },
+          "links": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "ParticipantSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "claimStatus": {
+            "type": "string",
+            "enum": [
+              "unclaimed",
+              "pending",
+              "claimed"
+            ]
+          },
+          "hasAccount": {
+            "type": "boolean"
+          },
+          "hasEmail": {
+            "type": "boolean"
+          },
+          "hasPin": {
+            "type": "boolean"
+          },
+          "giftInfoCompleted": {
+            "type": "boolean"
+          },
+          "revealed": {
+            "type": "boolean"
+          },
+          "isMe": {
+            "type": "boolean"
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "Visible only to group organizer"
+          },
+          "pendingClaimNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "Visible only to group organizer"
+          },
+          "pendingClaimEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "Visible only to group organizer"
+          },
+          "giftPreferences": {
+            "nullable": true,
+            "description": "Visible only to group organizer to help fill manual participants",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GiftPreferencesResponseDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "nickname",
+          "claimStatus",
+          "hasAccount",
+          "hasEmail",
+          "hasPin",
+          "giftInfoCompleted",
+          "revealed",
+          "isMe",
+          "contactEmail",
+          "pendingClaimNote",
+          "pendingClaimEmail",
+          "giftPreferences",
+          "createdAt"
+        ]
+      },
+      "ExclusionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "participantId": {
+            "type": "string"
+          },
+          "participantName": {
+            "type": "string"
+          },
+          "excludedParticipantId": {
+            "type": "string"
+          },
+          "excludedParticipantName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "participantId",
+          "participantName",
+          "excludedParticipantId",
+          "excludedParticipantName"
+        ]
+      },
+      "AssignedTargetDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "giftPreferences": {
+            "$ref": "#/components/schemas/GiftPreferencesResponseDto"
+          },
+          "giftInfoCompleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "nickname",
+          "giftPreferences",
+          "giftInfoCompleted"
+        ]
+      },
+      "MyParticipantDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "claimStatus": {
+            "type": "string",
+            "enum": [
+              "unclaimed",
+              "pending",
+              "claimed"
+            ]
+          },
+          "hasAccount": {
+            "type": "boolean"
+          },
+          "hasPin": {
+            "type": "boolean"
+          },
+          "giftPreferences": {
+            "$ref": "#/components/schemas/GiftPreferencesResponseDto"
+          },
+          "giftInfoCompleted": {
+            "type": "boolean"
+          },
+          "revealed": {
+            "type": "boolean"
+          },
+          "revealedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "giftBought": {
+            "type": "boolean"
+          },
+          "assignedTo": {
+            "nullable": true,
+            "description": "Populated only after the group is drawn AND this participant clicks reveal",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AssignedTargetDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "nickname",
+          "contactEmail",
+          "claimStatus",
+          "hasAccount",
+          "hasPin",
+          "giftPreferences",
+          "giftInfoCompleted",
+          "revealed",
+          "revealedAt",
+          "giftBought",
+          "assignedTo"
+        ]
+      },
+      "GroupDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "havaianas",
+              "classic",
+              "chocolate",
+              "custom"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "drawn",
+              "finished"
+            ]
+          },
+          "eventDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "eventLocation": {
+            "type": "string",
+            "nullable": true
+          },
+          "budgetMinCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "budgetMaxCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "inviteCode": {
+            "type": "string"
+          },
+          "inviteUrl": {
+            "type": "string"
+          },
+          "allowSelfJoin": {
+            "type": "boolean"
+          },
+          "requireGiftInfo": {
+            "type": "boolean"
+          },
+          "giftFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftFieldConfigResponseDto"
+            }
+          },
+          "drawnAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "giftBoughtCount": {
+            "type": "number"
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParticipantSummaryDto"
+            }
+          },
+          "exclusions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExclusionDto"
+            }
+          },
+          "myParticipant": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyParticipantDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "theme",
+          "status",
+          "eventDate",
+          "eventLocation",
+          "budgetMinCents",
+          "budgetMaxCents",
+          "inviteCode",
+          "inviteUrl",
+          "allowSelfJoin",
+          "requireGiftInfo",
+          "giftFields",
+          "drawnAt",
+          "isOwner",
+          "giftBoughtCount",
+          "participants",
+          "exclusions",
+          "myParticipant",
+          "createdAt"
+        ]
+      },
+      "UpdateGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "havaianas",
+              "classic",
+              "chocolate",
+              "custom"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "finished"
+            ]
+          },
+          "eventDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "eventLocation": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "budgetMinCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "budgetMaxCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "allowSelfJoin": {
+            "type": "boolean"
+          },
+          "requireGiftInfo": {
+            "type": "boolean"
+          },
+          "giftFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftFieldConfigDto"
+            }
+          }
+        }
+      },
+      "GiftPreferencesDto": {
+        "type": "object",
+        "properties": {
+          "shoeSize": {
+            "type": "string",
+            "example": "39/40",
+            "maxLength": 30,
+            "nullable": true
+          },
+          "style": {
+            "type": "string",
+            "example": "Slim",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "favoriteColors": {
+            "type": "string",
+            "example": "Preto, azul marinho",
+            "maxLength": 160,
+            "nullable": true
+          },
+          "avoidColors": {
+            "type": "string",
+            "example": "Neon, amarelo",
+            "maxLength": 160,
+            "nullable": true
+          },
+          "clothingSize": {
+            "type": "string",
+            "example": "M",
+            "maxLength": 30,
+            "nullable": true
+          },
+          "wishlist": {
+            "type": "string",
+            "example": "Havaianas Top ou livro de ficção",
+            "maxLength": 400,
+            "nullable": true
+          },
+          "links": {
+            "type": "string",
+            "example": "https://loja.exemplo.com/item",
+            "maxLength": 400,
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "example": "Prefiro modelo liso sem estampa",
+            "maxLength": 500,
+            "nullable": true
+          }
+        }
+      },
+      "AddParticipantDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "example": "Tio Carlos",
+            "maxLength": 100
+          },
+          "nickname": {
+            "type": "string",
+            "example": "Carlão",
+            "maxLength": 60,
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "example": "carlos@example.com",
+            "nullable": true
+          },
+          "giftPreferences": {
+            "$ref": "#/components/schemas/GiftPreferencesDto"
+          }
+        },
+        "required": [
+          "displayName"
+        ]
+      },
+      "AddParticipantsBatchDto": {
+        "type": "object",
+        "properties": {
+          "participants": {
+            "description": "One or more participants to add manually",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddParticipantDto"
+            }
+          }
+        },
+        "required": [
+          "participants"
+        ]
+      },
+      "UpdateParticipantDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "nickname": {
+            "type": "string",
+            "maxLength": 60,
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "giftPreferences": {
+            "$ref": "#/components/schemas/GiftPreferencesDto"
+          }
+        }
+      },
+      "ParticipantInviteLinkDto": {
+        "type": "object",
+        "properties": {
+          "participantId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null when participant already linked an account"
+          },
+          "token": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasAccount": {
+            "type": "boolean"
+          },
+          "hasPin": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "participantId",
+          "displayName",
+          "url",
+          "token",
+          "hasAccount",
+          "hasPin"
+        ]
+      },
+      "CreateExclusionDto": {
+        "type": "object",
+        "properties": {
+          "participantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "excludedParticipantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bidirectional": {
+            "type": "boolean",
+            "default": true,
+            "description": "Block both directions (A cannot draw B and B cannot draw A)"
+          }
+        },
+        "required": [
+          "participantId",
+          "excludedParticipantId"
+        ]
+      },
+      "DrawGroupDto": {
+        "type": "object",
+        "properties": {
+          "force": {
+            "type": "boolean",
+            "default": false,
+            "description": "Proceed even if some participants have not filled in their gift info yet"
+          }
+        }
+      },
+      "UpdateMyPreferencesDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "nickname": {
+            "type": "string",
+            "maxLength": 60,
+            "nullable": true
+          },
+          "giftPreferences": {
+            "$ref": "#/components/schemas/GiftPreferencesDto"
+          }
+        },
+        "required": [
+          "giftPreferences"
+        ]
+      },
+      "UpdateGiftStatusDto": {
+        "type": "object",
+        "properties": {
+          "giftBought": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "giftBought"
+        ]
+      },
+      "SecretSantaQuestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "received"
+            ]
+          },
+          "question": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string",
+            "nullable": true
+          },
+          "answeredAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "direction",
+          "question",
+          "answer",
+          "answeredAt",
+          "createdAt"
+        ]
+      },
+      "QuestionsListDto": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecretSantaQuestionDto"
+            }
+          },
+          "received": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecretSantaQuestionDto"
+            }
+          }
+        },
+        "required": [
+          "sent",
+          "received"
+        ]
+      },
+      "CreateQuestionDto": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "example": "Você prefere Havaiana lisa ou estampada?",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "question"
+        ]
+      },
+      "AnswerQuestionDto": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "example": "Prefiro lisa, de preferência azul marinho!",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "answer"
+        ]
+      },
+      "ClaimParticipantDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true,
+            "description": "Short note to help the organizer confirm it is you"
+          }
+        }
+      },
+      "ClaimResultDto": {
+        "type": "object",
+        "properties": {
+          "participantId": {
+            "type": "string"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "claimed",
+              "pending"
+            ]
+          },
+          "guestToken": {
+            "type": "string",
+            "nullable": true,
+            "description": "Returned for guest claims/joins so the browser can open /p/:token"
+          }
+        },
+        "required": [
+          "participantId",
+          "groupId",
+          "status",
+          "guestToken"
+        ]
+      },
+      "JoinGroupDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "nickname": {
+            "type": "string",
+            "maxLength": 60,
+            "nullable": true
+          }
+        }
+      },
+      "PublicUnclaimedParticipantDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "nickname"
+        ]
+      },
+      "PublicInviteGroupDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "havaianas",
+              "classic",
+              "chocolate",
+              "custom"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "drawn",
+              "finished"
+            ]
+          },
+          "eventDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "eventLocation": {
+            "type": "string",
+            "nullable": true
+          },
+          "budgetMinCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "budgetMaxCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "allowSelfJoin": {
+            "type": "boolean"
+          },
+          "giftFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftFieldConfigResponseDto"
+            }
+          },
+          "unclaimedParticipants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicUnclaimedParticipantDto"
+            }
+          },
+          "totalParticipants": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "theme",
+          "status",
+          "eventDate",
+          "eventLocation",
+          "budgetMinCents",
+          "budgetMaxCents",
+          "allowSelfJoin",
+          "giftFields",
+          "unclaimedParticipants",
+          "totalParticipants"
+        ]
+      },
+      "GuestClaimParticipantDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true,
+            "description": "Short note to help the organizer confirm it is you"
+          },
+          "email": {
+            "type": "string",
+            "example": "carlos@example.com",
+            "nullable": true,
+            "description": "Optional email to receive notifications"
+          }
+        }
+      },
+      "GuestJoinGroupDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "example": "Prima Bia",
+            "maxLength": 100
+          },
+          "nickname": {
+            "type": "string",
+            "maxLength": 60,
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "example": "bia@example.com",
+            "nullable": true
+          }
+        },
+        "required": [
+          "displayName"
+        ]
+      },
+      "GuestGroupInfoDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "havaianas",
+              "classic",
+              "chocolate",
+              "custom"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "drawn",
+              "finished"
+            ]
+          },
+          "eventDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "eventLocation": {
+            "type": "string",
+            "nullable": true
+          },
+          "budgetMinCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "budgetMaxCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "giftFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftFieldConfigResponseDto"
+            }
+          },
+          "participantCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "theme",
+          "status",
+          "eventDate",
+          "eventLocation",
+          "budgetMinCents",
+          "budgetMaxCents",
+          "giftFields",
+          "participantCount"
+        ]
+      },
+      "GuestPortalDto": {
+        "type": "object",
+        "properties": {
+          "requiresPin": {
+            "type": "boolean"
+          },
+          "unlocked": {
+            "type": "boolean"
+          },
+          "claimStatus": {
+            "type": "string",
+            "enum": [
+              "unclaimed",
+              "pending",
+              "claimed"
+            ]
+          },
+          "shouldPromptEmailLink": {
+            "type": "boolean",
+            "description": "True when the participant has not linked an account yet"
+          },
+          "group": {
+            "$ref": "#/components/schemas/GuestGroupInfoDto"
+          },
+          "participant": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyParticipantDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "requiresPin",
+          "unlocked",
+          "claimStatus",
+          "shouldPromptEmailLink",
+          "group",
+          "participant"
+        ]
+      },
+      "GuestPinDto": {
+        "type": "object",
+        "properties": {
+          "pin": {
+            "type": "string",
+            "example": "1234",
+            "description": "4 to 6 numeric digits"
+          }
+        },
+        "required": [
+          "pin"
+        ]
+      },
+      "GuestPinSessionDto": {
+        "type": "object",
+        "properties": {
+          "pinSessionToken": {
+            "type": "string",
+            "description": "Short-lived token to send in the X-Guest-Pin-Token header"
+          }
+        },
+        "required": [
+          "pinSessionToken"
+        ]
+      },
+      "GuestLinkEmailDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "carlos@example.com"
+          },
+          "sendEmail": {
+            "type": "boolean",
+            "default": true,
+            "description": "Send a quick-access email with a button to save/link the account"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "GuestLinkEmailResultDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "emailSent": {
+            "type": "boolean"
+          },
+          "accountExists": {
+            "type": "boolean",
+            "description": "Whether an account already exists with this email"
+          }
+        },
+        "required": [
+          "email",
+          "emailSent",
+          "accountExists"
         ]
       }
     }

@@ -22,6 +22,7 @@ import { MaintenanceModule } from './maintenance/maintenance.module';
 import { PaymentsModule } from './payments/payments.module';
 import { AppThrottlerGuard } from './rate-limit/app-throttler.guard';
 import { RateLimitModule } from './rate-limit/rate-limit.module';
+import { SecretSantaModule } from './secret-santa/secret-santa.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -50,6 +51,7 @@ import { UsersModule } from './users/users.module';
     HealthModule,
     MaintenanceModule,
     PaymentsModule,
+    SecretSantaModule,
   ],
   providers: [
     // Ordem importa: 1) rate limit (barra abuso antes de qualquer consulta ao banco de usuários)

@@ -17,14 +17,21 @@ export function LoginPage() {
   const { m } = useI18n();
   const { status, login, verifyTwoFactor, passkeyLogin } = useAuth();
   const navigate = useNavigate();
-  const state = useLocation().state as {
+  const location = useLocation();
+  const state = location.state as {
     from?: string;
     /** vindo do cadastro: entrou com Google/Apple numa conta que tem 2FA */
     twoFactorToken?: string;
   } | null;
-  const from = state?.from ?? '/dashboard';
+  const searchParams = new URLSearchParams(location.search);
+  const redirectParam = searchParams.get('redirect');
+  const safeRedirect =
+    redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')
+      ? redirectParam
+      : null;
+  const from = state?.from ?? safeRedirect ?? '/dashboard';
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(searchParams.get('email') ?? '');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   // Aviso deixado pela tela anterior (ex.: conta excluída); lido uma vez

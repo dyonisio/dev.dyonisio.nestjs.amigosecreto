@@ -11,8 +11,16 @@ export function RegisterPage() {
   const { m, lang } = useI18n();
   const { register } = useAuth();
   const navigate = useNavigate();
-  // Vindo da página inicial ("teste o painel com [e-mail]"), o e-mail já chega preenchido
-  const fromLanding = (useLocation().state as { email?: string } | null)?.email ?? '';
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const redirectParam = searchParams.get('redirect');
+  const safeRedirect =
+    redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')
+      ? redirectParam
+      : '/dashboard';
+  // Vindo da página inicial ou de um link de convidado, o e-mail já chega preenchido
+  const fromLanding =
+    (location.state as { email?: string } | null)?.email ?? searchParams.get('email') ?? '';
   const [form, setForm] = useState({ name: '', email: fromLanding, password: '' });
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -26,7 +34,7 @@ export function RegisterPage() {
     setError(null);
     try {
       await register({ ...form, locale: lang });
-      navigate('/dashboard', { replace: true });
+      navigate(safeRedirect, { replace: true });
     } catch (err) {
       setError(toApiError(err));
     } finally {
@@ -83,8 +91,10 @@ export function RegisterPage() {
       <SocialLogin
         onResult={(result) =>
           result.done
-            ? navigate('/dashboard', { replace: true })
-            : navigate('/login', { state: { twoFactorToken: result.twoFactorToken } })
+            ? navigate(safeRedirect, { replace: true })
+            : navigate('/login', {
+                state: { twoFactorToken: result.twoFactorToken, from: safeRedirect },
+              })
         }
       />
       <p className="links">

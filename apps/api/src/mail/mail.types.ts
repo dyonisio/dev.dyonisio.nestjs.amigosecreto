@@ -28,6 +28,10 @@ export enum MailTemplate {
   SUBSCRIPTION_CANCELED = 'subscription-canceled',
   COURTESY_GIVEN = 'courtesy-given',
   COURTESY_ENDING = 'courtesy-ending',
+  // Amigo Secreto (Papelzin)
+  SECRET_SANTA_DRAWN = 'secret-santa-drawn',
+  SECRET_SANTA_QUESTION = 'secret-santa-question',
+  SECRET_SANTA_LINK_EMAIL = 'secret-santa-link-email',
 }
 
 export interface MailTemplateContextMap {
@@ -60,6 +64,21 @@ export interface MailTemplateContextMap {
     billingUrl: string;
   };
   [MailTemplate.COURTESY_ENDING]: { name: string; endsAt: string; billingUrl: string };
+  [MailTemplate.SECRET_SANTA_DRAWN]: { name: string; groupName: string; revealUrl: string };
+  [MailTemplate.SECRET_SANTA_QUESTION]: {
+    name: string;
+    groupName: string;
+    isAnswer: boolean;
+    message: string;
+    groupUrl: string;
+  };
+  [MailTemplate.SECRET_SANTA_LINK_EMAIL]: {
+    name: string;
+    groupName: string;
+    portalUrl: string;
+    accountUrl: string;
+    accountExists: boolean;
+  };
   [MailTemplate.WELCOME]: { name: string; loginUrl: string };
   [MailTemplate.VERIFY_EMAIL]: { name: string; verifyUrl: string; expiresInHours: number };
   [MailTemplate.FORGOT_PASSWORD]: { name: string; resetUrl: string; expiresInMinutes: number };

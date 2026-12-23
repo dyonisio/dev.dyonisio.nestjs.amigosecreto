@@ -15,7 +15,7 @@ Front (S3 + CloudFront)    ──▶ app.seudominio.com      (CloudFront com HTT
 - **Sem domínio próprio** também funciona: o site fica em `https://dxxxx.cloudfront.net` e a API no endereço do
   API Gateway.
 
-Este guia usa o exemplo real `base.dyonisio.dev` (site) e `api.base.dyonisio.dev` (API), com o DNS no **Cloudflare**.
+Este guia usa o exemplo real `papelzin.dyonisio.dev` (site) e `api.papelzin.dyonisio.dev` (API), com o DNS no **Cloudflare**.
 Com outro provedor de DNS os passos são os mesmos: só muda a tela onde você cria os registros.
 
 ## 1. Certificados (uma vez só)
@@ -25,8 +25,8 @@ sozinho. São **dois** certificados, porque cada serviço exige o seu numa regi�
 
 | Para | Domínio | Região do certificado |
 | --- | --- | --- |
-| Site (CloudFront) | `base.dyonisio.dev` | **us-east-1 (N. Virginia)**, sempre, qualquer que seja a região da API |
-| API (API Gateway) | `api.base.dyonisio.dev` | **a mesma região da API** (aqui, us-east-2 / Ohio) |
+| Site (CloudFront) | `papelzin.dyonisio.dev` | **us-east-1 (N. Virginia)**, sempre, qualquer que seja a região da API |
+| API (API Gateway) | `api.papelzin.dyonisio.dev` | **a mesma região da API** (aqui, us-east-2 / Ohio) |
 
 Para cada um:
 
@@ -36,7 +36,7 @@ Para cada um:
 4. Abra o certificado. Em *Domains* aparece um **CNAME name** e um **CNAME value**.
 5. No **Cloudflare** → seu domínio → **DNS → Records → Add record**:
    - **Type:** CNAME
-   - **Name:** o *CNAME name* **sem** o domínio principal no final (o Cloudflare o acrescenta sozinho; ex.: de `_3f2a...base.dyonisio.dev.` fica `_3f2a...base`)
+   - **Name:** o *CNAME name* **sem** o domínio principal no final (o Cloudflare o acrescenta sozinho; ex.: de `_3f2a...papelzin.dyonisio.dev.` fica `_3f2a...base`)
    - **Target:** o *CNAME value* inteiro (termina em `.acm-validations.aws.`)
    - **Proxy status:** desligado (nuvem cinza, "DNS only")
 6. Volte ao ACM e espere o status virar **Issued** (de 1 a 30 minutos). Copie o **ARN** do certificado.
@@ -51,7 +51,7 @@ O deploy agora também cria o CloudFront e usa os certificados. Na AWS, abra **I
 `CertificatesRead` e `ApiGatewayServiceLinkedRole`. O último deixa o deploy criar, uma vez por conta, a role interna
 que o API Gateway usa para os domínios próprios (só ela: a permissão não vale para nenhuma outra role).
 
-O stack e o bucket do front se chamam `nestjs-base-api-<stage>-web...` de propósito, dentro do prefixo que a política
+O stack e o bucket do front se chamam `papelzin-api-<stage>-web...` de propósito, dentro do prefixo que a política
 já libera.
 
 ## 3. Variáveis no GitHub
@@ -60,14 +60,14 @@ Em **Settings → Environments → prod → Environment variables**:
 
 | Variável | Valor |
 | --- | --- |
-| `WEB_DOMAIN` | `base.dyonisio.dev` |
+| `WEB_DOMAIN` | `papelzin.dyonisio.dev` |
 | `WEB_CERTIFICATE_ARN` | o ARN do certificado do site (o de **us-east-1**) |
-| `API_DOMAIN` | `api.base.dyonisio.dev` |
+| `API_DOMAIN` | `api.papelzin.dyonisio.dev` |
 | `API_CERTIFICATE_ARN` | o ARN do certificado da API (o da região da API) |
-| `FRONTEND_URL` | `https://base.dyonisio.dev` (links dos e-mails) |
-| `CORS_ORIGIN` | `https://base.dyonisio.dev` (quem pode chamar a API e enviar uploads; mais de um, separe por vírgula) |
+| `FRONTEND_URL` | `https://papelzin.dyonisio.dev` (links dos e-mails) |
+| `CORS_ORIGIN` | `https://papelzin.dyonisio.dev` (quem pode chamar a API e enviar uploads; mais de um, separe por vírgula) |
 | `FALLBACK_LANGUAGE` | `pt-BR` (opcional): idioma de quem ainda não escolheu um. Padrão `en` |
-| `APP_NAME` | Nome do produto (opcional; padrão `NestJS Base`): vale para a API (e-mails, 2FA, Swagger) e para o front (título, login, barra lateral). Para trocar, edite e rode o deploy |
+| `APP_NAME` | Nome do produto (opcional; padrão `Papelzin`): vale para a API (e-mails, 2FA, Swagger) e para o front (título, login, barra lateral). Para trocar, edite e rode o deploy |
 
 Opcionais, para o login social no front: `WEB_GOOGLE_CLIENT_ID`, `WEB_APPLE_CLIENT_ID` e `WEB_APPLE_REDIRECT_URI`
 (os mesmos client IDs de `GOOGLE_CLIENT_IDS` / `APPLE_CLIENT_IDS`; veja [WEB.md](WEB.md#login-social-google-e-apple)).
@@ -94,8 +94,8 @@ No resumo da execução (página do deploy, embaixo) há uma tabela como esta:
 
 | Tipo | Nome | Destino |
 | --- | --- | --- |
-| CNAME | `base.dyonisio.dev` | `d1234abcd.cloudfront.net` |
-| CNAME | `api.base.dyonisio.dev` | `d-abc123.execute-api.us-east-2.amazonaws.com` |
+| CNAME | `papelzin.dyonisio.dev` | `d1234abcd.cloudfront.net` |
+| CNAME | `api.papelzin.dyonisio.dev` | `d-abc123.execute-api.us-east-2.amazonaws.com` |
 
 No Cloudflare, crie os dois CNAMEs (Name `base` e `api.base`), com **Proxy status desligado (DNS only)**.
 
@@ -107,11 +107,11 @@ No Cloudflare, crie os dois CNAMEs (Name `base` e `api.base`), com **Proxy statu
 Em poucos minutos:
 
 ```bash
-curl -I https://base.dyonisio.dev
+curl -I https://papelzin.dyonisio.dev
 ```
 
 ```bash
-curl https://api.base.dyonisio.dev/api/health
+curl https://api.papelzin.dyonisio.dev/api/health
 ```
 
 ## 6. Banco de dados

@@ -97,6 +97,25 @@ const contexts: { [K in MailTemplate]: MailTemplateContextMap[K] } = {
     endsAt: '22 de novembro de 2026',
     billingUrl: 'http://front.test/billing',
   },
+  [MailTemplate.SECRET_SANTA_DRAWN]: {
+    name: 'Maria',
+    groupName: 'Amigo Havaiana 2026',
+    revealUrl: 'http://front.test/groups/123',
+  },
+  [MailTemplate.SECRET_SANTA_QUESTION]: {
+    name: 'Maria',
+    groupName: 'Amigo Havaiana 2026',
+    isAnswer: false,
+    message: 'Você prefere Havaiana lisa ou estampada?',
+    groupUrl: 'http://front.test/groups/123',
+  },
+  [MailTemplate.SECRET_SANTA_LINK_EMAIL]: {
+    name: 'Maria',
+    groupName: 'Amigo Havaiana 2026',
+    portalUrl: 'http://front.test/p/abc',
+    accountUrl: 'http://front.test/login?redirect=/p/abc',
+    accountExists: true,
+  },
 };
 
 const templatesDir = join(__dirname, 'templates');

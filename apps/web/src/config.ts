@@ -2,7 +2,7 @@
 const env = import.meta.env;
 
 /** Nome do produto (barra lateral, login, título da aba). No deploy vem da variável APP_NAME. */
-export const APP_NAME: string = env.VITE_APP_NAME || 'NestJS Base';
+export const APP_NAME: string = env.VITE_APP_NAME || 'Papelzin';
 
 /**
  * Páginas públicas de Privacidade e Termos (/privacy, /terms): quem é o responsável pelos dados

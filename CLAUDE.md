@@ -1,7 +1,7 @@
-# NestJS Base (API + front)
+# Papelzin (API + front)
 
 Monorepo: `apps/api` (NestJS 11 + TypeORM, Postgres) e `apps/web` (React + Vite + openapi-fetch).
-Produção: front `https://base.dyonisio.dev` (S3 + CloudFront), API `https://api.base.dyonisio.dev`
+Produção: front `https://papelzin.dyonisio.dev` (S3 + CloudFront), API `https://api.papelzin.dyonisio.dev`
 (Lambda, us-east-2), DNS na Cloudflare.
 
 ## Antes de mexer, carregue a skill da área

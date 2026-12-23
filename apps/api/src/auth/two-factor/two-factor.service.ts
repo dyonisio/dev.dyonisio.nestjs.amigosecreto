@@ -66,7 +66,7 @@ export class TwoFactorService {
       otpauthUrl: otpauthUrl({
         secret,
         account: user.email,
-        issuer: this.config.get<string>('app.name', 'NestJS Base'),
+        issuer: this.config.get<string>('app.name', 'Papelzin'),
         image: this.config.get<string>('app.totpImageUrl'),
       }),
     };

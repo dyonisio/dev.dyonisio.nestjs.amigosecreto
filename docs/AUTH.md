@@ -57,7 +57,7 @@ Um cliente web pode pedir o refresh token num **cookie `httpOnly`** em vez de no
 **Por que é seguro contra outro site:** o cookie só é lido quando o cabeçalho `X-Session-Cookie` vem junto, e outro site
 não consegue enviar um cabeçalho próprio sem passar pelo CORS (que só libera a origem do `CORS_ORIGIN`). O `SameSite=Strict`
 nem deixa o navegador mandar o cookie a partir de outro site. Isso exige o front e a API no **mesmo site** (mesmo domínio
-registrado, como `base.dyonisio.dev` e `api.base.dyonisio.dev`).
+registrado, como `papelzin.dyonisio.dev` e `api.papelzin.dyonisio.dev`).
 
 Sem o cabeçalho (apps mobile, integrações), nada muda: o token vem no corpo, como acima. O CORS libera credenciais
 (`credentials: true`); por isso `CORS_ORIGIN=*` é recusado em produção.
@@ -223,7 +223,7 @@ Regras:
   para plantar uma passkey e manter acesso. E o dono recebe um e-mail.
 - **Desafio de uso único**: vai num JWT de 5 min (sem tabela) e é "queimado" no `rate_limits` ao ser usado; a mesma
   resposta não entra duas vezes. Contador de assinaturas que volta para trás (credencial clonada) é recusado.
-- **Presa ao domínio do front**: `rpId` = domínio do `FRONTEND_URL` (ex.: `base.dyonisio.dev`), e só respostas
+- **Presa ao domínio do front**: `rpId` = domínio do `FRONTEND_URL` (ex.: `papelzin.dyonisio.dev`), e só respostas
   vindas do `FRONTEND_URL` são aceitas. Um site falso não consegue usá-la (por isso passkey não cai em phishing).
   Para outro domínio/origem: `WEBAUTHN_RP_ID` e `WEBAUTHN_ORIGINS` (separadas por vírgula). **Trocar o domínio do
   front invalida as passkeys existentes.**

@@ -30,7 +30,7 @@ export default () => {
   return {
     app: {
       /** Nome do produto: apps autenticadores (2FA), e-mails e Swagger. O front usa o mesmo (VITE_APP_NAME). */
-      name: process.env.APP_NAME ?? 'NestJS Base',
+      name: process.env.APP_NAME ?? 'Papelzin',
       env,
       port: toInt(process.env.PORT, 3000),
       /** fatal | error | warn | info | debug | trace | silent */
@@ -202,7 +202,7 @@ export default () => {
     },
     mail: {
       transport: (process.env.MAIL_TRANSPORT ?? 'json') as MailTransportType,
-      from: process.env.MAIL_FROM ?? 'NestJS Base <no-reply@example.com>',
+      from: process.env.MAIL_FROM ?? 'Papelzin <no-reply@example.com>',
       supportEmail: process.env.MAIL_SUPPORT_EMAIL ?? 'suporte@example.com',
       /** sync = envia durante a requisição; sqs = coloca na fila e o worker envia */
       delivery: (process.env.MAIL_DELIVERY ?? 'sync') as 'sync' | 'sqs',

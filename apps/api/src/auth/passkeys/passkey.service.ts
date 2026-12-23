@@ -68,7 +68,7 @@ export class PasskeyService {
     }
 
     const options = await generateRegistrationOptions({
-      rpName: this.config.get<string>('app.name', 'NestJS Base'),
+      rpName: this.config.get<string>('app.name', 'Papelzin'),
       rpID: this.verifier.rpId,
       userName: user.email,
       userDisplayName: user.name,

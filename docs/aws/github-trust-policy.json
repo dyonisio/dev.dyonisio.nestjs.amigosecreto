@@ -13,8 +13,8 @@
         },
         "StringLike": {
           "token.actions.githubusercontent.com:sub": [
-            "repo:dyonisio@62189506/dev.dyonisio.nestjs.base@1420175707:environment:*",
-            "repo:dyonisio/dev.dyonisio.nestjs.base:environment:*"
+            "repo:dyonisio@*/dev.dyonisio.nestjs.amigosecreto@*:environment:*",
+            "repo:dyonisio/dev.dyonisio.nestjs.amigosecreto:environment:*"
           ]
         }
       }

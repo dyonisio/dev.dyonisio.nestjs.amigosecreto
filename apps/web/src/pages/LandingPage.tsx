@@ -89,6 +89,7 @@ export default function LandingPage() {
 
         <main>
           <Hero copy={copy} />
+          <PapelzinComicShowcase lang={lang} />
           <Features copy={copy} shots={shots} />
           <NameIt copy={copy} />
           <Deploy
@@ -192,6 +193,105 @@ function Hero({ copy }: { copy: LandingCopy }) {
         </div>
       </div>
     </section>
+  );
+}
+
+// ---------------------------------------------------------------- vitrine comic do Papelzin
+
+function PapelzinComicShowcase({ lang }: { lang: 'en' | 'pt-BR' }) {
+  const pt = lang === 'pt-BR';
+  const ribbon = pt
+    ? [
+        'BAM! AMIGO HAVAIANA',
+        'POW! NOMES MANUAIS',
+        'ZOOM! SOU EU! NO WHATSAPP',
+        'CLINK! PERGUNTAS ANÔNIMAS',
+        'ZAP! SIGILO TOTAL',
+      ]
+    : [
+        'BAM! AMIGO HAVAIANA',
+        'POW! MANUAL NAMES',
+        'ZOOM! THAT’S ME! LINKS',
+        'CLINK! ANONYMOUS Q&A',
+        'ZAP! ZERO SPOILERS',
+      ];
+  const panels = pt
+    ? [
+        {
+          tone: 'is-pink',
+          sound: 'ZOOM!',
+          tag: 'PAINEL 1',
+          title: 'Amigo Havaiana pronto',
+          body: 'Seletor rápido de numeração (33/34 a 45/46), modelo preferido, cores e observações na ficha de cada participante.',
+        },
+        {
+          tone: 'is-cyan',
+          sound: 'CLINK!',
+          tag: 'PAINEL 2',
+          title: 'Nomes manuais + "Sou eu!"',
+          body: 'Cole a lista de nomes, mande o link no WhatsApp e deixe cada pessoa clicar em "Sou eu!" — com conta ou sem cadastro + PIN.',
+        },
+        {
+          tone: 'is-yellow',
+          sound: 'HELLO!',
+          tag: 'PAINEL 3',
+          title: 'Perguntas anônimas & sigilo',
+          body: 'Nem o organizador vê quem tirou quem. Tire dúvidas anonimamente sobre o presente e abra seu papelzin sem spoilers.',
+        },
+      ]
+    : [
+        {
+          tone: 'is-pink',
+          sound: 'ZOOM!',
+          tag: 'PANEL 1',
+          title: 'Amigo Havaiana ready',
+          body: 'Quick shoe-size chips (33/34–45/46), preferred model, colors and gift notes right on every slip.',
+        },
+        {
+          tone: 'is-cyan',
+          sound: 'CLINK!',
+          tag: 'PANEL 2',
+          title: 'Manual names + "That’s me!"',
+          body: 'Paste your list, share on WhatsApp and let each person claim their name — with an account or guest link + PIN.',
+        },
+        {
+          tone: 'is-yellow',
+          sound: 'HELLO!',
+          tag: 'PANEL 3',
+          title: 'Anonymous Q&A & privacy',
+          body: 'Even the organizer never sees other matches. Send anonymous gift questions and reveal your slip spoiler-free.',
+        },
+      ];
+
+  return (
+    <>
+      <div className="lp-comic-ribbon" aria-hidden="true">
+        <div className="lp-comic-ribbon-track">
+          {ribbon.map((item) => (
+            <span key={item}>{item}</span>
+          ))}
+        </div>
+      </div>
+      <section className="lp-comic-section" aria-label="Papelzin">
+        <span className="lp-comic-kicker">● {pt ? 'POR QUE PAPELZIN' : 'WHY PAPELZIN'}</span>
+        <h2 className="lp-comic-heading">
+          {pt ? 'SORTEIOS QUE' : 'DRAWS THAT'}
+          <span className="lp-comic-pop">{pt ? 'DÃO SHOW!' : 'POP!'}</span>
+        </h2>
+        <div className="lp-comic-panels">
+          {panels.map((p) => (
+            <article key={p.tag} className={`lp-comic-panel ${p.tone}`}>
+              <div className="lp-comic-panel-head">
+                <span className="lp-comic-onomatopoeia">{p.sound}</span>
+                <span className="lp-comic-tag">{p.tag}</span>
+              </div>
+              <h3>{p.title}</h3>
+              <p>{p.body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+    </>
   );
 }
 

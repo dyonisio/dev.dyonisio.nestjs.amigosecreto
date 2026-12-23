@@ -1,8 +1,8 @@
 {
-  "name": "NestJS Base",
-  "slug": "nestjs-base",
-  "domain": "base.dyonisio.dev",
-  "apiDomain": "api.base.dyonisio.dev",
-  "repo": "dyonisio/dev.dyonisio.nestjs.base",
-  "color": "#1b6c80"
+  "name": "Papelzin",
+  "slug": "papelzin",
+  "domain": "papelzin.dyonisio.dev",
+  "apiDomain": "api.papelzin.dyonisio.dev",
+  "repo": "dyonisio/dev.dyonisio.nestjs.amigosecreto",
+  "color": "#ff4d8d"
 }

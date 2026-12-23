@@ -41,6 +41,7 @@ export function AppLayout() {
       label: m.nav.groupAccount,
       items: [
         { to: '/dashboard', label: m.nav.home, icon: 'home' },
+        { to: '/groups', label: m.nav.groups, icon: 'gift' },
         { to: '/account', label: m.nav.account, icon: 'user' },
         { to: '/account/security', label: m.nav.security, icon: 'shield' },
         { to: '/account/privacy', label: m.nav.privacy, icon: 'lock' },

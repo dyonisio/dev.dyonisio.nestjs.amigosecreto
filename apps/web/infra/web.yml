@@ -15,14 +15,14 @@ Parameters:
   DomainName:
     Type: String
     Default: ''
-    Description: Domínio do site (ex. base.dyonisio.dev). Vazio = só o endereço *.cloudfront.net
+    Description: Domínio do site (ex. papelzin.dyonisio.dev). Vazio = só o endereço *.cloudfront.net
   CertificateArn:
     Type: String
     Default: ''
     Description: Certificado do ACM para o DomainName, emitido em us-east-1 (exigência do CloudFront)
   ApiOrigin:
     Type: String
-    Description: Endereço da API, sem barra no final (ex. https://api.base.dyonisio.dev)
+    Description: Endereço da API, sem barra no final (ex. https://api.papelzin.dyonisio.dev)
   UploadsOrigin:
     Type: String
     Description: Endereço do bucket de uploads (ex. https://bucket.s3.us-east-2.amazonaws.com)

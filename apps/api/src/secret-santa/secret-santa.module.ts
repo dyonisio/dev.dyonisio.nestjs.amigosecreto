@@ -1,0 +1,32 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { TwoFactorModule } from '../auth/two-factor/two-factor.module';
+import { MailModule } from '../mail/mail.module';
+import { SessionsModule } from '../sessions/sessions.module';
+import { UsersModule } from '../users/users.module';
+import { SecretSantaExclusion } from './entities/secret-santa-exclusion.entity';
+import { SecretSantaGroup } from './entities/secret-santa-group.entity';
+import { SecretSantaParticipant } from './entities/secret-santa-participant.entity';
+import { SecretSantaQuestion } from './entities/secret-santa-question.entity';
+import { SecretSantaPublicController } from './secret-santa-public.controller';
+import { SecretSantaController } from './secret-santa.controller';
+import { SecretSantaService } from './secret-santa.service';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([
+      SecretSantaGroup,
+      SecretSantaParticipant,
+      SecretSantaExclusion,
+      SecretSantaQuestion,
+    ]),
+    TwoFactorModule,
+    SessionsModule,
+    UsersModule,
+    MailModule,
+  ],
+  controllers: [SecretSantaController, SecretSantaPublicController],
+  providers: [SecretSantaService],
+  exports: [SecretSantaService],
+})
+export class SecretSantaModule {}

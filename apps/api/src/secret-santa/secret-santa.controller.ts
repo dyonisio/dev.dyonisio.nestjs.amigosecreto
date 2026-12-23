@@ -1,0 +1,361 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiHeader,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { ApiErrors } from '../common/decorators/api-error.decorator';
+import { Auth } from '../common/decorators/auth.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { UuidParam } from '../common/pipes/uuid-param.pipe';
+import { User } from '../users/entities/user.entity';
+import {
+  AddParticipantsBatchDto,
+  AnswerQuestionDto,
+  ClaimParticipantDto,
+  CreateExclusionDto,
+  CreateGroupDto,
+  CreateQuestionDto,
+  DrawGroupDto,
+  JoinGroupDto,
+  UpdateGiftStatusDto,
+  UpdateGroupDto,
+  UpdateMyPreferencesDto,
+  UpdateParticipantDto,
+} from './dto/secret-santa.dto';
+import {
+  ClaimResultDto,
+  ExclusionDto,
+  GroupDetailDto,
+  GroupSummaryDto,
+  MyParticipantDto,
+  ParticipantInviteLinkDto,
+  ParticipantSummaryDto,
+  QuestionsListDto,
+  SecretSantaQuestionDto,
+} from './dto/secret-santa-response.dto';
+import { SecretSantaService } from './secret-santa.service';
+
+@ApiTags('Secret Santa')
+@ApiBearerAuth()
+@Auth()
+@Controller('secret-santa')
+export class SecretSantaController {
+  constructor(private readonly service: SecretSantaService) {}
+
+  @Get('groups')
+  @ApiOperation({ summary: 'List groups the current user organizes or participates in' })
+  @ApiOkResponse({ type: [GroupSummaryDto] })
+  listGroups(@CurrentUser('id') userId: string): Promise<GroupSummaryDto[]> {
+    return this.service.listGroups(userId);
+  }
+
+  @Post('groups')
+  @ApiOperation({ summary: 'Create a new Secret Santa / Amigo Havaiana group' })
+  @ApiCreatedResponse({ type: GroupDetailDto })
+  @ApiErrors([400, 'Validation failed or invalid budget range'])
+  createGroup(@CurrentUser() user: User, @Body() dto: CreateGroupDto): Promise<GroupDetailDto> {
+    return this.service.createGroup(user, dto);
+  }
+
+  @Get('groups/:id')
+  @ApiOperation({ summary: 'Get group details, participants, and own draw status' })
+  @ApiOkResponse({ type: GroupDetailDto })
+  @ApiErrors([403, 'Not a member'], [404, 'Group not found'])
+  getGroup(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<GroupDetailDto> {
+    return this.service.getGroupDetail(id, userId);
+  }
+
+  @Patch('groups/:id')
+  @ApiOperation({ summary: 'Update group settings (organizer only)' })
+  @ApiOkResponse({ type: GroupDetailDto })
+  @ApiErrors([400, 'Invalid update'], [403, 'Organizer only'], [404, 'Group not found'])
+  updateGroup(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: UpdateGroupDto,
+  ): Promise<GroupDetailDto> {
+    return this.service.updateGroup(id, userId, dto);
+  }
+
+  @Delete('groups/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a group (organizer only)' })
+  @ApiNoContentResponse()
+  @ApiErrors([403, 'Organizer only'], [404, 'Group not found'])
+  deleteGroup(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<void> {
+    return this.service.deleteGroup(id, userId);
+  }
+
+  @Post('groups/:id/participants')
+  @ApiOperation({ summary: 'Add one or more manual participants to the group (organizer only)' })
+  @ApiCreatedResponse({ type: [ParticipantSummaryDto] })
+  @ApiErrors([400, 'Validation failed'], [403, 'Organizer only'], [404, 'Group not found'])
+  addParticipants(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: AddParticipantsBatchDto,
+  ): Promise<ParticipantSummaryDto[]> {
+    return this.service.addParticipants(id, userId, dto.participants);
+  }
+
+  @Patch('groups/:id/participants/:pid')
+  @ApiOperation({
+    summary: 'Update a participant name, email, or gift preferences (organizer only)',
+  })
+  @ApiOkResponse({ type: ParticipantSummaryDto })
+  @ApiErrors([403, 'Organizer only'], [404, 'Participant not found'])
+  updateParticipant(
+    @Param('id', UuidParam) id: string,
+    @Param('pid', UuidParam) pid: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: UpdateParticipantDto,
+  ): Promise<ParticipantSummaryDto> {
+    return this.service.updateParticipant(id, pid, userId, dto);
+  }
+
+  @Delete('groups/:id/participants/:pid')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Remove a participant before the draw (organizer only)' })
+  @ApiNoContentResponse()
+  @ApiErrors([400, 'Group already drawn'], [403, 'Organizer only'], [404, 'Participant not found'])
+  removeParticipant(
+    @Param('id', UuidParam) id: string,
+    @Param('pid', UuidParam) pid: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<void> {
+    return this.service.removeParticipant(id, pid, userId);
+  }
+
+  @Get('groups/:id/participants/:pid/invite-link')
+  @ApiOperation({
+    summary: 'Get the personal secret link for a manual participant (organizer only)',
+  })
+  @ApiOkResponse({ type: ParticipantInviteLinkDto })
+  @ApiErrors([403, 'Organizer only'], [404, 'Participant not found'])
+  getParticipantInviteLink(
+    @Param('id', UuidParam) id: string,
+    @Param('pid', UuidParam) pid: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<ParticipantInviteLinkDto> {
+    return this.service.getParticipantInviteLink(id, pid, userId);
+  }
+
+  @Post('groups/:id/participants/:pid/rotate-link')
+  @ApiOperation({
+    summary: 'Regenerate a participant personal link and clear any PIN (organizer only)',
+  })
+  @ApiOkResponse({ type: ParticipantInviteLinkDto })
+  @ApiErrors([403, 'Organizer only'], [404, 'Participant not found'], [409, 'Already linked'])
+  rotateParticipantLink(
+    @Param('id', UuidParam) id: string,
+    @Param('pid', UuidParam) pid: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<ParticipantInviteLinkDto> {
+    return this.service.rotateParticipantLink(id, pid, userId);
+  }
+
+  @Post('groups/:id/participants/:pid/approve-claim')
+  @ApiOperation({ summary: 'Approve a pending "That is me!" claim request (organizer only)' })
+  @ApiOkResponse({ type: ParticipantSummaryDto })
+  @ApiErrors([400, 'No pending claim'], [403, 'Organizer only'], [404, 'Participant not found'])
+  approveClaim(
+    @Param('id', UuidParam) id: string,
+    @Param('pid', UuidParam) pid: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<ParticipantSummaryDto> {
+    return this.service.approveClaim(id, pid, userId);
+  }
+
+  @Post('groups/:id/participants/:pid/reject-claim')
+  @ApiOperation({ summary: 'Reject a pending "That is me!" claim request (organizer only)' })
+  @ApiOkResponse({ type: ParticipantSummaryDto })
+  @ApiErrors([400, 'No pending claim'], [403, 'Organizer only'], [404, 'Participant not found'])
+  rejectClaim(
+    @Param('id', UuidParam) id: string,
+    @Param('pid', UuidParam) pid: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<ParticipantSummaryDto> {
+    return this.service.rejectClaim(id, pid, userId);
+  }
+
+  @Post('groups/:id/exclusions')
+  @ApiOperation({ summary: 'Add a draw restriction between two participants (organizer only)' })
+  @ApiCreatedResponse({ type: [ExclusionDto] })
+  @ApiErrors([400, 'Invalid exclusion'], [403, 'Organizer only'], [404, 'Participant not found'])
+  addExclusion(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: CreateExclusionDto,
+  ): Promise<ExclusionDto[]> {
+    return this.service.addExclusion(id, userId, dto);
+  }
+
+  @Delete('groups/:id/exclusions/:eid')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Remove a draw restriction (organizer only)' })
+  @ApiNoContentResponse()
+  @ApiErrors([403, 'Organizer only'], [404, 'Restriction not found'])
+  removeExclusion(
+    @Param('id', UuidParam) id: string,
+    @Param('eid', UuidParam) eid: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<void> {
+    return this.service.removeExclusion(id, eid, userId);
+  }
+
+  @Post('groups/:id/draw')
+  @ApiOperation({ summary: 'Run the Secret Santa draw for the group (organizer only)' })
+  @ApiOkResponse({ type: GroupDetailDto })
+  @ApiErrors([400, 'Draw constraints failed'], [403, 'Organizer only'])
+  drawGroup(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: DrawGroupDto,
+  ): Promise<GroupDetailDto> {
+    return this.service.drawGroup(id, userId, dto);
+  }
+
+  @Post('groups/:id/redraw')
+  @ApiOperation({ summary: 'Re-run the Secret Santa draw and reset reveals (organizer only)' })
+  @ApiOkResponse({ type: GroupDetailDto })
+  @ApiErrors([400, 'Draw constraints failed'], [403, 'Organizer only'])
+  redrawGroup(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: DrawGroupDto,
+  ): Promise<GroupDetailDto> {
+    return this.service.redrawGroup(id, userId, dto);
+  }
+
+  @Patch('groups/:id/my-preferences')
+  @ApiOperation({ summary: 'Update own gift preferences (shoe size, style, colors, notes)' })
+  @ApiOkResponse({ type: MyParticipantDto })
+  @ApiErrors([403, 'Not a member'], [404, 'Group not found'])
+  updateMyPreferences(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: UpdateMyPreferencesDto,
+  ): Promise<MyParticipantDto> {
+    return this.service.updateMyPreferences(id, userId, dto);
+  }
+
+  @Post('groups/:id/reveal')
+  @ApiOperation({ summary: 'Draw/reveal who the current user got in this group' })
+  @ApiOkResponse({ type: MyParticipantDto })
+  @ApiErrors([400, 'Group not drawn yet'], [403, 'Not a member'])
+  revealMyAssignment(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<MyParticipantDto> {
+    return this.service.revealMyAssignment(id, userId);
+  }
+
+  @Patch('groups/:id/my-gift-status')
+  @ApiOperation({ summary: 'Toggle whether the current user has bought the gift' })
+  @ApiOkResponse({ type: MyParticipantDto })
+  @ApiErrors([400, 'Group not drawn yet'], [403, 'Not a member'])
+  updateMyGiftStatus(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: UpdateGiftStatusDto,
+  ): Promise<MyParticipantDto> {
+    return this.service.updateMyGiftStatus(id, userId, dto);
+  }
+
+  @Get('groups/:id/questions')
+  @ApiOperation({
+    summary: 'List anonymous questions sent to target and received from secret friend',
+  })
+  @ApiOkResponse({ type: QuestionsListDto })
+  listMyQuestions(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<QuestionsListDto> {
+    return this.service.listMyQuestions(id, userId);
+  }
+
+  @Post('groups/:id/questions')
+  @ApiOperation({ summary: 'Send an anonymous question to the person you drew' })
+  @ApiCreatedResponse({ type: SecretSantaQuestionDto })
+  @ApiErrors([400, 'Must reveal first'], [403, 'Not a member'])
+  askMyTarget(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: CreateQuestionDto,
+  ): Promise<SecretSantaQuestionDto> {
+    return this.service.askMyAssignedTarget(id, userId, dto);
+  }
+
+  @Post('groups/:id/questions/:qid/answer')
+  @ApiOperation({ summary: 'Answer an anonymous question received from your secret friend' })
+  @ApiOkResponse({ type: SecretSantaQuestionDto })
+  @ApiErrors([404, 'Question not found'], [409, 'Already answered'])
+  answerMyQuestion(
+    @Param('id', UuidParam) id: string,
+    @Param('qid', UuidParam) qid: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: AnswerQuestionDto,
+  ): Promise<SecretSantaQuestionDto> {
+    return this.service.answerMyQuestion(id, qid, userId, dto);
+  }
+
+  @Post('invite/:code/claim/:pid')
+  @ApiOperation({ summary: 'Claim a manual participant as the signed-in user ("That is me!")' })
+  @ApiOkResponse({ type: ClaimResultDto })
+  @ApiErrors([404, 'Invite or participant not found'], [409, 'Already claimed or participating'])
+  claimAsUser(
+    @Param('code') code: string,
+    @Param('pid', UuidParam) pid: string,
+    @CurrentUser() user: User,
+    @Body() dto: ClaimParticipantDto,
+  ): Promise<ClaimResultDto> {
+    return this.service.claimAsUser(code, pid, user, dto);
+  }
+
+  @Post('invite/:code/join')
+  @ApiOperation({ summary: 'Join a group as a new signed-in participant via invite link' })
+  @ApiCreatedResponse({ type: ClaimResultDto })
+  @ApiErrors([400, 'Already drawn'], [403, 'Self join disabled'], [409, 'Already participating'])
+  joinAsUser(
+    @Param('code') code: string,
+    @CurrentUser() user: User,
+    @Body() dto: JoinGroupDto,
+  ): Promise<ClaimResultDto> {
+    return this.service.joinAsUser(code, user, dto);
+  }
+
+  @Post('guest/:token/link-account')
+  @ApiHeader({ name: 'x-guest-pin-token', required: false })
+  @ApiOperation({ summary: 'Permanently link a guest participant token to the signed-in account' })
+  @ApiOkResponse({ type: GroupDetailDto })
+  @ApiErrors([401, 'PIN required'], [404, 'Invalid token'], [409, 'Already linked'])
+  linkGuestToAccount(
+    @Param('token') token: string,
+    @CurrentUser() user: User,
+    @Headers('x-guest-pin-token') pinSessionToken?: string,
+  ): Promise<GroupDetailDto> {
+    return this.service.linkGuestToAccount(token, user, pinSessionToken);
+  }
+}

@@ -57,6 +57,7 @@ export function renderApp(path: string, user: User, routes: Routes = {}) {
       json(200, { accessToken: 'access', refreshToken: 'refresh', user }),
     'GET /api/v1/users/me': () => json(200, user),
     'GET /api/v1/users/me/identities': () => json(200, { hasPassword: true, identities: [] }),
+    'GET /api/v1/secret-santa/groups': () => json(200, []),
     ...routes,
   });
   render(

@@ -1,4 +1,4 @@
-# NestJS Base
+# Papelzin
 
 Base pronta para produção com **API em NestJS 11 + TypeORM (Postgres)** e **front em React**: autenticação
 completa, permissões, e-mails, uploads, LGPD, segurança endurecida, testes e deploy na **AWS Lambda**

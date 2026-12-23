@@ -3,11 +3,11 @@
 # Imagem de produção da API (ECS, Railway, Fly.io, uma VM...). A mesma base de código
 # continua indo para a Lambda via `npm run deploy` — este arquivo é a alternativa em container.
 #
-#   docker build -t nestjs-base-api .
-#   docker run --env-file .env -p 3000:3000 nestjs-base-api
+#   docker build -t papelzin-api .
+#   docker run --env-file .env -p 3000:3000 papelzin-api
 #
 # Migrations (rode antes de subir a nova versão — no ECS, como uma task avulsa):
-#   docker run --env-file .env nestjs-base-api npm run migration:run:prod
+#   docker run --env-file .env papelzin-api npm run migration:run:prod
 
 # ---------- 1) dependências (com as de desenvolvimento, para compilar) ----------
 FROM node:22-alpine AS deps

@@ -16,7 +16,7 @@ Guias longos: `docs/DEPLOY_AWS_LAMBDA.md` (API, SSM, SES, alarmes, ECS), `docs/D
   `serverless deploy` com `--param=...` → **migrations pela Lambda `migrate`** (se falharem, a API não é
   atualizada) → infra e build do front → publica no S3 + invalida o CloudFront → resumo com DNS.
 - Esta máquina não tem `gh` nem credenciais AWS: quem dispara é o usuário. Conferir produção com `curl` em rotas
-  públicas, ex.: `curl -s https://api.base.dyonisio.dev/api/health` e `/api/v1/payments/plans`.
+  públicas, ex.: `curl -s https://api.papelzin.dyonisio.dev/api/health` e `/api/v1/payments/plans`.
   Rota nova respondendo 404 (em vez de 401) = código novo ainda não subiu.
 
 ## Funções (`apps/api/serverless.yml`)
@@ -28,7 +28,7 @@ sessões, auditoria, rate limits, aviso de cortesia acabando). Node 22, arm64.
 
 | Tipo | Onde |
 | --- | --- |
-| Segredo | SSM SecureString `/nestjs-base-api/<stage>/NOME`; no `serverless.yml`: `NOME: ${ssm:/${self:service}/${sls:stage}/NOME, ''}` (o `, ''` deixa opcional) |
+| Segredo | SSM SecureString `/papelzin-api/<stage>/NOME`; no `serverless.yml`: `NOME: ${ssm:/${self:service}/${sls:stage}/NOME, ''}` (o `, ''` deixa opcional) |
 | Não secreta | Variável do environment no GitHub (`vars.NOME`) → `env:` do passo "Build + deploy" no deploy.yml → `params+=(--param="nome=$NOME")` → `serverless.yml`: `NOME: ${param:nome, ''}` |
 | Front | `VITE_*` no passo "Build do front" do deploy.yml |
 

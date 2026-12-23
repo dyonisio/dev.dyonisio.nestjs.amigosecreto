@@ -89,8 +89,8 @@ métodos opcionais existirem.
 ## Configuração
 
 `PAYMENT_PROVIDERS`, `INFINITEPAY_HANDLE` (variáveis do GitHub); `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
-`ABACATEPAY_API_KEY`, `ABACATEPAY_WEBHOOK_SECRET` (SSM `/nestjs-base-api/prod/`, SecureString, lidos **no deploy**).
-Checar o que está ligado em produção: `curl -s https://api.base.dyonisio.dev/api/v1/payments/plans`.
+`ABACATEPAY_API_KEY`, `ABACATEPAY_WEBHOOK_SECRET` (SSM `/papelzin-api/prod/`, SecureString, lidos **no deploy**).
+Checar o que está ligado em produção: `curl -s https://api.papelzin.dyonisio.dev/api/v1/payments/plans`.
 
 ## Testes
 

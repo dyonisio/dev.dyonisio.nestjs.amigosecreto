@@ -87,6 +87,29 @@ export function installMockApi(me: User) {
     if (route === 'GET /payments/plans') return json(200, plans);
     if (route === 'GET /users/me/billing') return json(200, billing);
     if (route === 'GET /admin/plans') return json(200, adminPlans);
+    if (route === 'GET /secret-santa/groups') {
+      return json(200, [
+        {
+          id: 'ss-preview-1',
+          name: 'Amigo Havaiana da Firma 2026',
+          theme: 'havaianas',
+          status: 'open',
+          eventDate: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+          eventLocation: 'Churrasco da equipe',
+          budgetMinCents: 4000,
+          budgetMaxCents: 8000,
+          isOwner: true,
+          participantCount: 6,
+          claimedCount: 4,
+          pendingClaimCount: 1,
+          giftInfoCompletedCount: 4,
+          revealedCount: 0,
+          myParticipantId: 'ssp-1',
+          myRevealed: false,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+    }
     // detalhe do usuário: o mesmo plano de exemplo, com o que o admin pode fazer
     if (/^GET \/users\/[^/]+\/billing$/.test(route)) {
       return json(200, {

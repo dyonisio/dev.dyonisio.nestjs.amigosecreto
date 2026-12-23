@@ -67,27 +67,27 @@ O `serverless.yml` lê os valores sensíveis do SSM no momento do deploy. Crie-o
 (troque `dev` por `prod` etc.):
 
 ```bash
-aws ssm put-parameter --type SecureString --name /nestjs-base-api/dev/DB_HOST --value "meu-db.xxxx.us-east-1.rds.amazonaws.com"
+aws ssm put-parameter --type SecureString --name /papelzin-api/dev/DB_HOST --value "meu-db.xxxx.us-east-1.rds.amazonaws.com"
 ```
 
 ```bash
-aws ssm put-parameter --type SecureString --name /nestjs-base-api/dev/DB_NAME --value "nestjs_base"
+aws ssm put-parameter --type SecureString --name /papelzin-api/dev/DB_NAME --value "nestjs_base"
 ```
 
 ```bash
-aws ssm put-parameter --type SecureString --name /nestjs-base-api/dev/DB_USERNAME --value "postgres"
+aws ssm put-parameter --type SecureString --name /papelzin-api/dev/DB_USERNAME --value "postgres"
 ```
 
 ```bash
-aws ssm put-parameter --type SecureString --name /nestjs-base-api/dev/DB_PASSWORD --value "senha-forte"
+aws ssm put-parameter --type SecureString --name /papelzin-api/dev/DB_PASSWORD --value "senha-forte"
 ```
 
 ```bash
-aws ssm put-parameter --type SecureString --name /nestjs-base-api/dev/JWT_SECRET --value "um-segredo-longo-e-aleatorio-com-64-caracteres-ou-mais"
+aws ssm put-parameter --type SecureString --name /papelzin-api/dev/JWT_SECRET --value "um-segredo-longo-e-aleatorio-com-64-caracteres-ou-mais"
 ```
 
 ```bash
-aws ssm put-parameter --type SecureString --name /nestjs-base-api/dev/ENCRYPTION_KEY --value "outra-chave-longa-e-aleatoria-diferente-do-jwt-secret"
+aws ssm put-parameter --type SecureString --name /papelzin-api/dev/ENCRYPTION_KEY --value "outra-chave-longa-e-aleatoria-diferente-do-jwt-secret"
 ```
 
 > `ENCRYPTION_KEY` cifra os segredos do 2FA no banco. **Não troque depois** sem migrar: quem tem 2FA ativo deixaria de conseguir entrar
@@ -252,7 +252,7 @@ fields @timestamp, msg, res.statusCode, responseTime, userId
 
 ### Fila de e-mails
 
-- **E-mails "presos":** mensagens que falharam 5 vezes ficam na DLQ `nestjs-base-api-<stage>-mail-dlq` por 14 dias.
+- **E-mails "presos":** mensagens que falharam 5 vezes ficam na DLQ `papelzin-api-<stage>-mail-dlq` por 14 dias.
   Corrigida a causa (ex.: domínio do SES não verificado), reenvie-as para a fila principal pelo console do SQS
   (*Start DLQ redrive*) — ou investigue o conteúdo em *Send and receive messages → Poll for messages*.
 - **Alarme:** já criado (`<service>-<stage>-mail-dlq`), avisa quando a DLQ recebe mensagens.
@@ -306,14 +306,14 @@ Não há chave de acesso (`AWS_ACCESS_KEY_ID`) guardada em lugar nenhum. Configu
    audience `sts.amazonaws.com`.
 2. **IAM → Roles → Create role** → *Custom trust policy*, restrita ao seu repositório.
 
-   Políticas prontas (troque `SEU_ACCOUNT_ID`, o repositório e, se renomeou o projeto, o prefixo `nestjs-base-api`):
+   Políticas prontas (troque `SEU_ACCOUNT_ID`, o repositório e, se renomeou o projeto, o prefixo `papelzin-api`):
    - confiança (quem pode assumir a role): [docs/aws/github-trust-policy.json](aws/github-trust-policy.json)
 
      **Atenção ao formato do `sub`:** o GitHub pode enviar o formato com os IDs numéricos do dono e do
      repositório (`repo:dono@123/repo@456:environment:prod`) ou o antigo (`repo:dono/repo:environment:prod`).
      O modelo aceita os dois — troque os nomes e os números pelos seus. Para descobrir os números, rode o
      deploy uma vez: a etapa "Diagnóstico do login na AWS" mostra o `sub` exato que a AWS recebe.
-   - permissões do deploy, limitadas aos recursos `nestjs-base-api-*`: [docs/aws/github-deploy-policy.json](aws/github-deploy-policy.json)
+   - permissões do deploy, limitadas aos recursos `papelzin-api-*`: [docs/aws/github-deploy-policy.json](aws/github-deploy-policy.json)
 3. **GitHub → Settings → Environments**: crie `dev` e `prod`. Em `prod`, ative *Required reviewers* para exigir aprovação
    antes de cada deploy em produção.
 4. Em cada environment, crie as **variáveis**:
@@ -344,7 +344,7 @@ o mesmo código roda pelo [Dockerfile](../apps/api/Dockerfile). Nada no código 
 1. **Imagem no ECR:**
 
 ```bash
-aws ecr create-repository --repository-name nestjs-base-api
+aws ecr create-repository --repository-name papelzin-api
 ```
 
 ```bash
@@ -352,11 +352,11 @@ aws ecr get-login-password | docker login --username AWS --password-stdin <conta
 ```
 
 ```bash
-docker build --platform linux/arm64 -t <conta>.dkr.ecr.us-east-1.amazonaws.com/nestjs-base-api:v1 .
+docker build --platform linux/arm64 -t <conta>.dkr.ecr.us-east-1.amazonaws.com/papelzin-api:v1 .
 ```
 
 ```bash
-docker push <conta>.dkr.ecr.us-east-1.amazonaws.com/nestjs-base-api:v1
+docker push <conta>.dkr.ecr.us-east-1.amazonaws.com/papelzin-api:v1
 ```
 
 2. **Task definition (Fargate):** porta 3000, `ARM64`, 0.5 vCPU / 1 GB para começar. As mesmas variáveis do `serverless.yml`; os segredos

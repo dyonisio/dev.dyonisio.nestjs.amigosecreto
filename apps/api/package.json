@@ -1,5 +1,5 @@
 {
-  "name": "nestjs-base-api",
+  "name": "papelzin-api",
   "version": "1.0.0",
   "description": "Base de API em NestJS com TypeORM, roles, auth, users, e-mails com templates, Swagger, testes e deploy em AWS Lambda",
   "private": true,

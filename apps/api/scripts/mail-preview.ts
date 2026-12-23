@@ -12,7 +12,7 @@ import { MailTemplateService } from '../src/mail/mail-template.service';
 import { MailTemplate, MailTemplateContextMap } from '../src/mail/mail.types';
 
 const globals = {
-  appName: 'NestJS Base',
+  appName: 'Papelzin',
   appUrl: 'http://localhost:3000',
   frontendUrl: 'http://localhost:5173',
   supportEmail: 'suporte@example.com',
@@ -40,6 +40,9 @@ const SUBJECT_KEYS: Record<MailTemplate, string> = {
   [MailTemplate.SUBSCRIPTION_CANCELED]: 'subscriptionCanceled',
   [MailTemplate.COURTESY_GIVEN]: 'courtesyGiven',
   [MailTemplate.COURTESY_ENDING]: 'courtesyEnding',
+  [MailTemplate.SECRET_SANTA_DRAWN]: 'secretSantaDrawn',
+  [MailTemplate.SECRET_SANTA_QUESTION]: 'secretSantaQuestion',
+  [MailTemplate.SECRET_SANTA_LINK_EMAIL]: 'secretSantaLinkEmail',
 };
 
 /** Dados de exemplo de cada template, no idioma informado. */
@@ -77,6 +80,25 @@ function samples(lang: string): { [K in MailTemplate]: MailTemplateContextMap[K]
       name: 'Maria Silva',
       endsAt: day(3),
       billingUrl: 'http://localhost:5173/billing',
+    },
+    [MailTemplate.SECRET_SANTA_DRAWN]: {
+      name: 'Maria Silva',
+      groupName: pt ? 'Amigo Havaiana 2026' : 'Flip-Flop Secret Santa 2026',
+      revealUrl: 'http://localhost:5173/groups/demo',
+    },
+    [MailTemplate.SECRET_SANTA_QUESTION]: {
+      name: 'Maria Silva',
+      groupName: pt ? 'Amigo Havaiana 2026' : 'Flip-Flop Secret Santa 2026',
+      isAnswer: false,
+      message: pt ? 'Você prefere lisa ou estampada?' : 'Do you prefer plain or patterned?',
+      groupUrl: 'http://localhost:5173/groups/demo',
+    },
+    [MailTemplate.SECRET_SANTA_LINK_EMAIL]: {
+      name: 'Maria Silva',
+      groupName: pt ? 'Amigo Havaiana 2026' : 'Flip-Flop Secret Santa 2026',
+      portalUrl: 'http://localhost:5173/p/demo-token',
+      accountUrl: 'http://localhost:5173/register?redirect=%2Fp%2Fdemo-token',
+      accountExists: false,
     },
     [MailTemplate.WELCOME]: { name: 'Maria Silva', loginUrl: 'http://localhost:5173/login' },
     [MailTemplate.VERIFY_EMAIL]: {

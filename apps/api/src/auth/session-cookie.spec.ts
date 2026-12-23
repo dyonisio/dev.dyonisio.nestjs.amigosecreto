@@ -13,7 +13,7 @@ const req = (headers: Record<string, string>) => ({ headers }) as unknown as Req
 describe('SessionCookie', () => {
   it('em produção (HTTPS): Secure e prefixo __Secure- (o navegador recusa sem HTTPS)', () => {
     const res = { cookie: jest.fn() };
-    const cookie = cookieFor('production', 'https://base.dyonisio.dev');
+    const cookie = cookieFor('production', 'https://papelzin.dyonisio.dev');
 
     cookie.set(res as never, 'abc');
 

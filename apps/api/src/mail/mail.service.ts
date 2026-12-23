@@ -388,6 +388,69 @@ export class MailService {
     });
   }
 
+  // ---------- Amigo Secreto (Papelzin) ----------
+
+  sendSecretSantaDrawn(user: MailRecipient, details: { groupName: string; revealUrl: string }) {
+    const lang = this.resolveLang(user.locale);
+    return this.send({
+      to: user.email,
+      lang,
+      subject: this.subject('secretSantaDrawn', lang, { groupName: details.groupName }),
+      template: MailTemplate.SECRET_SANTA_DRAWN,
+      context: {
+        name: user.name,
+        groupName: details.groupName,
+        revealUrl: details.revealUrl,
+      },
+    });
+  }
+
+  sendSecretSantaQuestion(
+    user: MailRecipient,
+    details: { groupName: string; isAnswer: boolean; message: string; groupUrl: string },
+  ) {
+    const lang = this.resolveLang(user.locale);
+    const subjectKey = details.isAnswer ? 'secretSantaAnswer' : 'secretSantaQuestion';
+    return this.send({
+      to: user.email,
+      lang,
+      subject: this.subject(subjectKey, lang, { groupName: details.groupName }),
+      template: MailTemplate.SECRET_SANTA_QUESTION,
+      context: {
+        name: user.name,
+        groupName: details.groupName,
+        isAnswer: details.isAnswer,
+        message: details.message,
+        groupUrl: details.groupUrl,
+      },
+    });
+  }
+
+  sendSecretSantaLinkEmail(
+    user: MailRecipient,
+    details: {
+      groupName: string;
+      portalUrl: string;
+      accountUrl: string;
+      accountExists: boolean;
+    },
+  ) {
+    const lang = this.resolveLang(user.locale);
+    return this.send({
+      to: user.email,
+      lang,
+      subject: this.subject('secretSantaLinkEmail', lang, { groupName: details.groupName }),
+      template: MailTemplate.SECRET_SANTA_LINK_EMAIL,
+      context: {
+        name: user.name,
+        groupName: details.groupName,
+        portalUrl: details.portalUrl,
+        accountUrl: details.accountUrl,
+        accountExists: details.accountExists,
+      },
+    });
+  }
+
   /** Idioma suportado mais próximo do pedido; senão, o idioma padrão. */
   /**
    * Idioma do e-mail: o salvo na conta; sem ele, o que a pessoa está usando agora (o
@@ -452,7 +515,7 @@ export class MailService {
   }
 
   private get appName() {
-    return this.config.get<string>('app.name', 'NestJS Base');
+    return this.config.get<string>('app.name', 'Papelzin');
   }
 
   private get frontendUrl() {

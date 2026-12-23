@@ -1,0 +1,816 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
+import { Role } from '../src/common/enums/role.enum';
+import { MailService } from '../src/mail/mail.service';
+import { UsersService } from '../src/users/users.service';
+
+describe('Secret Santa / Papelzin (e2e)', () => {
+  let app: INestApplication<App>;
+  let users: UsersService;
+  let mail: MailService;
+
+  const http = () => request(app.getHttpServer());
+
+  async function createAndLogin(name: string, email: string) {
+    const user = await users.create(
+      { name, email, password: 'Password123', role: Role.USER },
+      { emailVerified: true },
+    );
+    const res = await http()
+      .post('/api/v1/auth/login')
+      .send({ email, password: 'Password123' })
+      .expect(200);
+    return { user, token: res.body.accessToken as string };
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = configureApp(moduleRef.createNestApplication({ logger: false })) as INestApplication<App>;
+    await app.init();
+    users = app.get(UsersService);
+    mail = app.get(MailService);
+  });
+
+  afterAll(() => app.close());
+  afterEach(() => jest.restoreAllMocks());
+
+  it('fluxo completo Amigo Havaiana: nomes manuais, "Sou eu!", convidado com PIN, vínculo de e-mail, sorteio sigiloso e perguntas anônimas', async () => {
+    const owner = await createAndLogin('Mateus Organizador', 'owner@papelzin.test');
+    const ana = await createAndLogin('Ana Clara', 'ana@papelzin.test');
+    const joao = await createAndLogin('João Pedro', 'joao@papelzin.test');
+    const outsider = await createAndLogin('Estranho', 'outsider@papelzin.test');
+
+    // Lista vazia inicialmente
+    const emptyList = await http()
+      .get('/api/v1/secret-santa/groups')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    expect(emptyList.body).toEqual([]);
+
+    // Orçamento inválido -> 400
+    await http()
+      .post('/api/v1/secret-santa/groups')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ name: 'Inválido', budgetMinCents: 9000, budgetMaxCents: 4000 })
+      .expect(400);
+
+    // 1. Organizador cria grupo Amigo Havaiana (já entra como participante automaticamente)
+    const created = await http()
+      .post('/api/v1/secret-santa/groups')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({
+        name: 'Amigo Havaiana 2026',
+        description: 'Tragam um par de Havaianas!',
+        theme: 'havaianas',
+        eventDate: '2026-12-24T22:00:00.000Z',
+        eventLocation: 'Casa da Vó',
+        budgetMinCents: 4000,
+        budgetMaxCents: 8000,
+      })
+      .expect(201);
+
+    const groupId = created.body.id as string;
+    const inviteCode = created.body.inviteCode as string;
+    expect(created.body.theme).toBe('havaianas');
+    expect(created.body.participants).toHaveLength(1);
+    expect(created.body.myParticipant.displayName).toBe('Mateus Organizador');
+
+    // Não-membro não acessa o grupo
+    await http()
+      .get(`/api/v1/secret-santa/groups/${groupId}`)
+      .set('Authorization', `Bearer ${outsider.token}`)
+      .expect(403);
+
+    // 2. Adiciona 3 participantes manuais em lote (Ana com e-mail, João sem e-mail, Tio Carlos convidado)
+    const added = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({
+        participants: [
+          { displayName: 'Ana', contactEmail: 'ana@papelzin.test' },
+          { displayName: 'João', nickname: 'Jão' },
+          {
+            displayName: 'Tio Carlos',
+            giftPreferences: { shoeSize: '41/42', style: 'Top', favoriteColors: 'Azul marinho' },
+          },
+          { displayName: 'Para Remover' },
+        ],
+      })
+      .expect(201);
+
+    expect(added.body).toHaveLength(4);
+    const [anaP, joaoP, carlosP, removeP] = added.body as Array<{ id: string }>;
+
+    // Remove participante extra antes do sorteio
+    await http()
+      .delete(`/api/v1/secret-santa/groups/${groupId}/participants/${removeP.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(204);
+
+    // Organizador edita dados de participante manual
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}/participants/${carlosP.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ nickname: 'Carlão', giftPreferences: { notes: 'Prefere lisa' } })
+      .expect(200);
+
+    // 3. Página pública de convite lista os nomes manuais livres
+    const publicInvite = await http().get(`/api/v1/secret-santa/invite/${inviteCode}`).expect(200);
+    expect(publicInvite.body.unclaimedParticipants).toHaveLength(3);
+
+    // 4. Ana clica "Sou eu!" logada -> e-mail bate, aprova automaticamente!
+    const anaClaim = await http()
+      .post(`/api/v1/secret-santa/invite/${inviteCode}/claim/${anaP.id}`)
+      .set('Authorization', `Bearer ${ana.token}`)
+      .send({})
+      .expect(201);
+    expect(anaClaim.body.status).toBe('claimed');
+
+    // Não pode reivindicar nome já reivindicado
+    await http()
+      .post(`/api/v1/secret-santa/invite/${inviteCode}/claim/${anaP.id}`)
+      .set('Authorization', `Bearer ${joao.token}`)
+      .send({})
+      .expect(409);
+
+    // 5. João clica "Sou eu!" logado -> sem e-mail cadastrado, fica pendente até o organizador aprovar
+    const joaoClaim = await http()
+      .post(`/api/v1/secret-santa/invite/${inviteCode}/claim/${joaoP.id}`)
+      .set('Authorization', `Bearer ${joao.token}`)
+      .send({ note: 'Oi, sou o João do financeiro!' })
+      .expect(201);
+    expect(joaoClaim.body.status).toBe('pending');
+
+    // Organizador rejeita uma vez e João pede de novo, depois aprova
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${joaoP.id}/reject-claim`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+
+    await http()
+      .post(`/api/v1/secret-santa/invite/${inviteCode}/claim/${joaoP.id}`)
+      .set('Authorization', `Bearer ${joao.token}`)
+      .send({ note: 'Sou eu mesmo!' })
+      .expect(201);
+
+    // Não-organizador não pode aprovar
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${joaoP.id}/approve-claim`)
+      .set('Authorization', `Bearer ${ana.token}`)
+      .expect(403);
+
+    const approvedJoao = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${joaoP.id}/approve-claim`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+    expect(approvedJoao.body.claimStatus).toBe('claimed');
+    expect(approvedJoao.body.hasAccount).toBe(true);
+
+    // 6. Tio Carlos acessa SEM CADASTRO pelo link individual gerado pelo organizador
+    const linkRes = await http()
+      .get(`/api/v1/secret-santa/groups/${groupId}/participants/${carlosP.id}/invite-link`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    expect(linkRes.body.token).toEqual(expect.any(String));
+    const carlosToken = linkRes.body.token as string;
+
+    // Link para participante que já tem conta volta null (sigilo)
+    const anaLinkRes = await http()
+      .get(`/api/v1/secret-santa/groups/${groupId}/participants/${anaP.id}/invite-link`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    expect(anaLinkRes.body.url).toBeNull();
+    expect(anaLinkRes.body.hasAccount).toBe(true);
+
+    // Tio Carlos abre o portal /p/:token sem conta -> pede para vincular e-mail (shouldPromptEmailLink = true)
+    const carlosPortal = await http().get(`/api/v1/secret-santa/guest/${carlosToken}`).expect(200);
+    expect(carlosPortal.body.unlocked).toBe(true);
+    expect(carlosPortal.body.shouldPromptEmailLink).toBe(true);
+    expect(carlosPortal.body.participant.giftPreferences.shoeSize).toBe('41/42');
+
+    // Tio Carlos define um PIN de 4 dígitos para proteger o acesso dele
+    const pinSet = await http()
+      .post(`/api/v1/secret-santa/guest/${carlosToken}/pin`)
+      .send({ pin: '4321' })
+      .expect(201);
+    const carlosPinSession = pinSet.body.pinSessionToken as string;
+
+    // Sem header de PIN, o portal aparece bloqueado e bloqueia alterações
+    const lockedPortal = await http().get(`/api/v1/secret-santa/guest/${carlosToken}`).expect(200);
+    expect(lockedPortal.body.requiresPin).toBe(true);
+    expect(lockedPortal.body.unlocked).toBe(false);
+    expect(lockedPortal.body.participant).toBeNull();
+
+    await http()
+      .patch(`/api/v1/secret-santa/guest/${carlosToken}/preferences`)
+      .send({ giftPreferences: { shoeSize: '43/44' } })
+      .expect(401);
+
+    // PIN errado -> 401; PIN certo -> 201
+    await http()
+      .post(`/api/v1/secret-santa/guest/${carlosToken}/pin/verify`)
+      .send({ pin: '0000' })
+      .expect(401);
+
+    await http()
+      .post(`/api/v1/secret-santa/guest/${carlosToken}/pin/verify`)
+      .send({ pin: '4321' })
+      .expect(201);
+
+    // Tio Carlos salva e-mail pelo banner de vínculo (recebe e-mail com link de acesso + criar conta)
+    const linkEmailSpy = jest.spyOn(mail, 'sendSecretSantaLinkEmail');
+    const linkEmailRes = await http()
+      .post(`/api/v1/secret-santa/guest/${carlosToken}/link-email`)
+      .set('x-guest-pin-token', carlosPinSession)
+      .send({ email: 'carlos@papelzin.test' })
+      .expect(201);
+    expect(linkEmailRes.body.email).toBe('carlos@papelzin.test');
+    expect(linkEmailRes.body.accountExists).toBe(false);
+    expect(linkEmailSpy).toHaveBeenCalledTimes(1);
+
+    // 7. Todos preenchem a numeração da Havaiana (tentar sortear antes avisa missingGiftInfo)
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/draw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({})
+      .expect(400);
+
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}/my-preferences`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({
+        giftPreferences: { shoeSize: '39/40', style: 'Tradicional', favoriteColors: 'Preto' },
+      })
+      .expect(200);
+
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}/my-preferences`)
+      .set('Authorization', `Bearer ${ana.token}`)
+      .send({ giftPreferences: { shoeSize: '37/38', style: 'Slim', favoriteColors: 'Rosa' } })
+      .expect(200);
+
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}/my-preferences`)
+      .set('Authorization', `Bearer ${joao.token}`)
+      .send({ giftPreferences: { shoeSize: '43/44', style: 'Slide', avoidColors: 'Branco' } })
+      .expect(200);
+
+    // 8. Organizador adiciona restrição (Ana <-> João não podem se tirar)
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/exclusions`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ participantId: anaP.id, excludedParticipantId: anaP.id })
+      .expect(400);
+
+    const exRes = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/exclusions`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ participantId: anaP.id, excludedParticipantId: joaoP.id, bidirectional: true })
+      .expect(201);
+    expect(exRes.body).toHaveLength(2);
+
+    // 9. Organizador dispara o sorteio -> e-mails enviados e sigilo preservado
+    const drawnSpy = jest.spyOn(mail, 'sendSecretSantaDrawn');
+    const drawnGroup = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/draw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({})
+      .expect(201);
+
+    expect(drawnGroup.body.status).toBe('drawn');
+    expect(drawnGroup.body.myParticipant.revealed).toBe(false);
+    expect(drawnGroup.body.myParticipant.assignedTo).toBeNull();
+    // Garante que nenhum participante na listagem vaza assignedToId
+    for (const p of drawnGroup.body.participants) {
+      expect(p.assignedToId).toBeUndefined();
+      expect(p.assignedTo).toBeUndefined();
+    }
+    expect(drawnSpy).toHaveBeenCalledTimes(4);
+
+    // Não pode perguntar antes de revelar
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/questions`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ question: 'Antes de revelar?' })
+      .expect(400);
+
+    // 10. Cada pessoa clica em "Sortear / Revelar meu amigo!"
+    const ownerReveal = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/reveal`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+    const anaReveal = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/reveal`)
+      .set('Authorization', `Bearer ${ana.token}`)
+      .expect(201);
+    const joaoReveal = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/reveal`)
+      .set('Authorization', `Bearer ${joao.token}`)
+      .expect(201);
+    const carlosReveal = await http()
+      .post(`/api/v1/secret-santa/guest/${carlosToken}/reveal`)
+      .set('x-guest-pin-token', carlosPinSession)
+      .expect(201);
+
+    // Verifica restrições e bijeção completa
+    expect(anaReveal.body.assignedTo.id).not.toBe(joaoP.id);
+    expect(joaoReveal.body.assignedTo.id).not.toBe(anaP.id);
+    expect(carlosReveal.body.assignedTo.giftPreferences.shoeSize).toEqual(expect.any(String));
+    const drawnTargets = new Set([
+      ownerReveal.body.assignedTo.id,
+      anaReveal.body.assignedTo.id,
+      joaoReveal.body.assignedTo.id,
+      carlosReveal.body.assignedTo.id,
+    ]);
+    expect(drawnTargets.size).toBe(4);
+
+    // Marca "Já comprei o presente"
+    const boughtOwner = await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}/my-gift-status`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ giftBought: true })
+      .expect(200);
+    expect(boughtOwner.body.giftBought).toBe(true);
+
+    const boughtCarlos = await http()
+      .patch(`/api/v1/secret-santa/guest/${carlosToken}/gift-status`)
+      .set('x-guest-pin-token', carlosPinSession)
+      .send({ giftBought: true })
+      .expect(200);
+    expect(boughtCarlos.body.giftBought).toBe(true);
+
+    // 11. Perguntas anônimas (Tio Carlos pergunta -> quem ele tirou responde sem saber quem perguntou)
+    const questionSpy = jest.spyOn(mail, 'sendSecretSantaQuestion');
+    const asked = await http()
+      .post(`/api/v1/secret-santa/guest/${carlosToken}/questions`)
+      .set('x-guest-pin-token', carlosPinSession)
+      .send({ question: 'Você gosta de estampa tropical?' })
+      .expect(201);
+    expect(asked.body.direction).toBe('sent');
+    expect(asked.body.askerParticipantId).toBeUndefined();
+    expect(questionSpy).toHaveBeenCalledTimes(1);
+
+    // Descobre qual usuário logado recebeu a pergunta de Tio Carlos e responde
+    const targetId = carlosReveal.body.assignedTo.id as string;
+    const tokenByParticipant = new Map<string, string>([
+      [drawnGroup.body.myParticipant.id, owner.token],
+      [anaP.id, ana.token],
+      [joaoP.id, joao.token],
+    ]);
+    const targetAuthToken = tokenByParticipant.get(targetId)!;
+
+    const targetQuestions = await http()
+      .get(`/api/v1/secret-santa/groups/${groupId}/questions`)
+      .set('Authorization', `Bearer ${targetAuthToken}`)
+      .expect(200);
+    expect(targetQuestions.body.received).toHaveLength(1);
+    expect(targetQuestions.body.received[0].askerParticipantId).toBeUndefined();
+
+    const answered = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/questions/${asked.body.id}/answer`)
+      .set('Authorization', `Bearer ${targetAuthToken}`)
+      .send({ answer: 'Prefiro lisa mesmo!' })
+      .expect(201);
+    expect(answered.body.answer).toBe('Prefiro lisa mesmo!');
+
+    // Responder duas vezes -> 409
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/questions/${asked.body.id}/answer`)
+      .set('Authorization', `Bearer ${targetAuthToken}`)
+      .send({ answer: 'Segunda tentativa' })
+      .expect(409);
+
+    // Tio Carlos vê a resposta no portal dele
+    const carlosQuestions = await http()
+      .get(`/api/v1/secret-santa/guest/${carlosToken}/questions`)
+      .set('x-guest-pin-token', carlosPinSession)
+      .expect(200);
+    expect(carlosQuestions.body.sent[0].answer).toBe('Prefiro lisa mesmo!');
+
+    // 12. Refazer sorteio funciona e zera revelações; depois finaliza grupo
+    const redrawn = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/redraw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({})
+      .expect(201);
+    expect(redrawn.body.myParticipant.revealed).toBe(false);
+
+    // Finaliza grupo
+    const finished = await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ status: 'finished' })
+      .expect(200);
+    expect(finished.body.status).toBe('finished');
+  });
+
+  it('fluxo de "Sou eu!" sem cadastro + auto-inscrição + vincular conta + rotação de link + exclusão do grupo', async () => {
+    const owner = await createAndLogin('Dona Maria', 'maria@papelzin.test');
+    const convidadoConta = await createAndLogin('Lucas Conta', 'lucas@papelzin.test');
+    const outroUser = await createAndLogin('Bia Auto', 'bia@papelzin.test');
+
+    const group = await http()
+      .post('/api/v1/secret-santa/groups')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({
+        name: 'Amigo Secreto da Família',
+        theme: 'classic',
+        includeOwnerAsParticipant: true,
+      })
+      .expect(201);
+
+    const groupId = group.body.id as string;
+    const code = group.body.inviteCode as string;
+
+    const [manual] = (
+      await http()
+        .post(`/api/v1/secret-santa/groups/${groupId}/participants`)
+        .set('Authorization', `Bearer ${owner.token}`)
+        .send({ participants: [{ displayName: 'Primo Lucas' }] })
+        .expect(201)
+    ).body as Array<{ id: string }>;
+
+    // Convidado SEM cadastro clica em "Sou eu!" no link geral
+    const guestClaim = await http()
+      .post(`/api/v1/secret-santa/invite/${code}/guest-claim/${manual.id}`)
+      .send({ note: 'Sou o Lucas!', email: 'lucas@papelzin.test' })
+      .expect(201);
+    expect(guestClaim.body.status).toBe('pending');
+    const guestToken = guestClaim.body.guestToken as string;
+
+    // Antes de aprovar, /p/:token mostra status pending
+    const pendingPortal = await http().get(`/api/v1/secret-santa/guest/${guestToken}`).expect(200);
+    expect(pendingPortal.body.claimStatus).toBe('pending');
+    expect(pendingPortal.body.unlocked).toBe(false);
+
+    // Organizador aprova o pedido de "Sou eu!" do convidado
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${manual.id}/approve-claim`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+
+    // Agora o portal do convidado desbloqueia!
+    const unlocked = await http().get(`/api/v1/secret-santa/guest/${guestToken}`).expect(200);
+    expect(unlocked.body.unlocked).toBe(true);
+    expect(unlocked.body.shouldPromptEmailLink).toBe(true);
+
+    // Depois o convidado decide vincular à conta dele
+    const linked = await http()
+      .post(`/api/v1/secret-santa/guest/${guestToken}/link-account`)
+      .set('Authorization', `Bearer ${convidadoConta.token}`)
+      .expect(201);
+    expect(linked.body.myParticipant.hasAccount).toBe(true);
+
+    // Token antigo de convidado deixa de valer após vincular à conta
+    await http().get(`/api/v1/secret-santa/guest/${guestToken}`).expect(404);
+
+    // Auto-inscrição logado + sem cadastro
+    const userJoin = await http()
+      .post(`/api/v1/secret-santa/invite/${code}/join`)
+      .set('Authorization', `Bearer ${outroUser.token}`)
+      .send({ nickname: 'Biazinha' })
+      .expect(201);
+    expect(userJoin.body.status).toBe('claimed');
+
+    const guestJoin = await http()
+      .post(`/api/v1/secret-santa/invite/${code}/guest-join`)
+      .send({ displayName: 'Vovô Zé', email: 'ze@papelzin.test' })
+      .expect(201);
+    expect(guestJoin.body.guestToken).toEqual(expect.any(String));
+
+    // Organizador rotaciona link do convidado Vovô Zé e testa desabilitar auto-inscrição
+    const rotated = await http()
+      .post(
+        `/api/v1/secret-santa/groups/${groupId}/participants/${guestJoin.body.participantId}/rotate-link`,
+      )
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+    expect(rotated.body.token).not.toBe(guestJoin.body.guestToken);
+
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ allowSelfJoin: false, theme: 'havaianas' })
+      .expect(200);
+
+    await http()
+      .post(`/api/v1/secret-santa/invite/${code}/guest-join`)
+      .send({ displayName: 'Bloqueado' })
+      .expect(403);
+
+    // Force draw mesmo sem preencher presentes
+    const forcedDraw = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/draw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ force: true })
+      .expect(201);
+    expect(forcedDraw.body.status).toBe('drawn');
+
+    // Reabrir grupo volta para open
+    const reopened = await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ status: 'open' })
+      .expect(200);
+    expect(reopened.body.status).toBe('open');
+
+    // Excluir grupo
+    await http()
+      .delete(`/api/v1/secret-santa/groups/${groupId}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(204);
+
+    await http()
+      .get(`/api/v1/secret-santa/groups/${groupId}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(404);
+  });
+
+  it('cobre listagem com grupos, validações de borda, remoção de restrições e resposta de convidado', async () => {
+    const owner = await createAndLogin('Org Edge', 'org.edge@papelzin.test');
+    const member = await createAndLogin('Member Edge', 'mem.edge@papelzin.test');
+
+    const created = await http()
+      .post('/api/v1/secret-santa/groups')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({
+        name: 'Grupo Edge',
+        theme: 'custom',
+        description: 'Regras',
+        eventLocation: 'Sala',
+        requireGiftInfo: false,
+      })
+      .expect(201);
+    const groupId = created.body.id as string;
+    const code = created.body.inviteCode as string;
+
+    // Listagem com grupos existentes
+    const listRes = await http()
+      .get('/api/v1/secret-santa/groups')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    expect(listRes.body.some((g: { id: string }) => g.id === groupId)).toBe(true);
+
+    // Erros antes do sorteio (minParticipants, finish before draw, reveal/gift-status/ask before draw)
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/draw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({})
+      .expect(400);
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ status: 'finished' })
+      .expect(400);
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/reveal`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(400);
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}/my-gift-status`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ giftBought: true })
+      .expect(400);
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/questions`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ question: 'Oi?' })
+      .expect(400);
+
+    // Convite/token inexistentes -> 404
+    await http().get('/api/v1/secret-santa/invite/nao-existe').expect(404);
+    await http().get('/api/v1/secret-santa/guest/nao-existe').expect(404);
+
+    // Adiciona 2 participantes manuais (total 3 com owner)
+    const [pA, pB] = (
+      await http()
+        .post(`/api/v1/secret-santa/groups/${groupId}/participants`)
+        .set('Authorization', `Bearer ${owner.token}`)
+        .send({ participants: [{ displayName: 'Convidado A' }, { displayName: 'Convidado B' }] })
+        .expect(201)
+    ).body as Array<{ id: string }>;
+
+    // Aprovar/rejeitar sem pending -> 400
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}/approve-claim`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(400);
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}/reject-claim`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(400);
+
+    // Member se inscreve via auto-inscrição e tenta se inscrever de novo / reivindicar de novo -> 409
+    await http()
+      .post(`/api/v1/secret-santa/invite/${code}/join`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .send({})
+      .expect(201);
+    await http()
+      .post(`/api/v1/secret-santa/invite/${code}/join`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .send({})
+      .expect(409);
+    await http()
+      .post(`/api/v1/secret-santa/invite/${code}/claim/${pA.id}`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .send({})
+      .expect(409);
+
+    // Convidado A pega link, edita preferências, define PIN e tenta definir PIN 2x -> 409
+    const linkA = await http()
+      .get(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}/invite-link`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    const tokenA = linkA.body.token as string;
+    await http()
+      .patch(`/api/v1/secret-santa/guest/${tokenA}/preferences`)
+      .send({ displayName: 'Convidado A Edit', giftPreferences: { notes: 'Gosto de livros' } })
+      .expect(200);
+    const pinA = await http()
+      .post(`/api/v1/secret-santa/guest/${tokenA}/pin`)
+      .send({ pin: '1234' })
+      .expect(201);
+    await http().post(`/api/v1/secret-santa/guest/${tokenA}/pin`).send({ pin: '5678' }).expect(409);
+
+    // Member já está no grupo -> não pode vincular link de convidado A -> 409
+    await http()
+      .post(`/api/v1/secret-santa/guest/${tokenA}/link-account`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .set('x-guest-pin-token', pinA.body.pinSessionToken)
+      .expect(409);
+
+    // Convidado B pede "Sou eu!" sem cadastro e tenta definir PIN antes de aprovar -> 403
+    const claimB = await http()
+      .post(`/api/v1/secret-santa/invite/${code}/guest-claim/${pB.id}`)
+      .send({ note: 'B' })
+      .expect(201);
+    await http()
+      .post(`/api/v1/secret-santa/guest/${claimB.body.guestToken}/pin`)
+      .send({ pin: '9999' })
+      .expect(403);
+    // Tentar claim duplicado como convidado -> 409
+    await http()
+      .post(`/api/v1/secret-santa/invite/${code}/guest-claim/${pB.id}`)
+      .send({})
+      .expect(409);
+
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pB.id}/approve-claim`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+
+    // Organizador rotaciona link de usuário já vinculado -> 409
+    await http()
+      .post(
+        `/api/v1/secret-santa/groups/${groupId}/participants/${created.body.myParticipant.id}/rotate-link`,
+      )
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(409);
+
+    // Cria exclusões impossíveis (pA não pode tirar ninguém) -> 400 impossibleDraw, depois remove exclusões
+    const ex1 = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/exclusions`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({
+        participantId: pA.id,
+        excludedParticipantId: pB.id,
+        bidirectional: false,
+      })
+      .expect(201);
+    const ex2 = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/exclusions`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({
+        participantId: pA.id,
+        excludedParticipantId: created.body.myParticipant.id,
+        bidirectional: false,
+      })
+      .expect(201);
+    const detailNow = await http()
+      .get(`/api/v1/secret-santa/groups/${groupId}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    const memberParticipant = (
+      detailNow.body.participants as Array<{ id: string; displayName: string }>
+    ).find((p) => p.displayName === 'Member Edge')!;
+    const ex3 = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/exclusions`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({
+        participantId: pA.id,
+        excludedParticipantId: memberParticipant.id,
+        bidirectional: false,
+      })
+      .expect(201);
+
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/draw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({})
+      .expect(400);
+
+    // Remove as 3 exclusões e tenta remover inexistente -> 404
+    for (const ex of ex3.body as Array<{ id: string }>) {
+      await http()
+        .delete(`/api/v1/secret-santa/groups/${groupId}/exclusions/${ex.id}`)
+        .set('Authorization', `Bearer ${owner.token}`)
+        .expect(204);
+    }
+    expect(ex1.body.length).toBeGreaterThanOrEqual(1);
+    expect(ex2.body.length).toBeGreaterThanOrEqual(2);
+    await http()
+      .delete(`/api/v1/secret-santa/groups/${groupId}/exclusions/${ex1.body[0].id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(404);
+
+    // Sorteia -> não pode sortear 2x, nem remover participante, nem self-join
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/draw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({})
+      .expect(201);
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/draw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({})
+      .expect(400);
+    await http()
+      .delete(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(400);
+    await http()
+      .post(`/api/v1/secret-santa/invite/${code}/guest-join`)
+      .send({ displayName: 'Atrasado' })
+      .expect(400);
+
+    // Todos revelam para descobrirmos quem tirou o convidado A e testar answerGuestQuestion!
+    const rOwner = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/reveal`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+    const rMember = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/reveal`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .expect(201);
+    const rGuestB = await http()
+      .post(`/api/v1/secret-santa/guest/${claimB.body.guestToken}/reveal`)
+      .expect(201);
+
+    let qForAId: string;
+    if (rOwner.body.assignedTo.id === pA.id) {
+      qForAId = (
+        await http()
+          .post(`/api/v1/secret-santa/groups/${groupId}/questions`)
+          .set('Authorization', `Bearer ${owner.token}`)
+          .send({ question: 'Qual autor?' })
+          .expect(201)
+      ).body.id;
+    } else if (rMember.body.assignedTo.id === pA.id) {
+      qForAId = (
+        await http()
+          .post(`/api/v1/secret-santa/groups/${groupId}/questions`)
+          .set('Authorization', `Bearer ${member.token}`)
+          .send({ question: 'Qual autor?' })
+          .expect(201)
+      ).body.id;
+    } else {
+      expect(rGuestB.body.assignedTo.id).toBe(pA.id);
+      qForAId = (
+        await http()
+          .post(`/api/v1/secret-santa/guest/${claimB.body.guestToken}/questions`)
+          .send({ question: 'Qual autor?' })
+          .expect(201)
+      ).body.id;
+    }
+
+    // Convidado A responde pergunta anônima via rota de convidado!
+    const guestAnswer = await http()
+      .post(`/api/v1/secret-santa/guest/${tokenA}/questions/${qForAId}/answer`)
+      .set('x-guest-pin-token', pinA.body.pinSessionToken)
+      .send({ answer: 'Qualquer ficção científica!' })
+      .expect(201);
+    expect(guestAnswer.body.answer).toBe('Qualquer ficção científica!');
+
+    // Finaliza grupo -> não permite adicionar participante nem refazer sorteio
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ status: 'finished' })
+      .expect(200);
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ participants: [{ displayName: 'Depois' }] })
+      .expect(400);
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/redraw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({})
+      .expect(400);
+  });
+});

@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: nestjs-base-postgres
+    container_name: papelzin-postgres
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -14,7 +14,7 @@ services:
   # Servidor SMTP fake para desenvolvimento: todos os e-mails aparecem em http://localhost:8025
   mailpit:
     image: axllent/mailpit:latest
-    container_name: nestjs-base-mailpit
+    container_name: papelzin-mailpit
     ports:
       - '1025:1025'
       - '8025:8025'
@@ -25,7 +25,7 @@ services:
   api:
     profiles: ['app']
     build: .
-    container_name: nestjs-base-api
+    container_name: papelzin-api
     env_file: .env
     environment:
       NODE_ENV: development # libera Swagger e não exige as variáveis de produção localmente

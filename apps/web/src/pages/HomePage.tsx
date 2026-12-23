@@ -77,7 +77,17 @@ export function HomePage() {
 
   return (
     <>
-      <PageHeader title={f(m.home.hello, { name: user.name.split(' ')[0]! })} subtitle={finding} />
+      <PageHeader
+        title={f(m.home.hello, { name: user.name.split(' ')[0]! })}
+        subtitle={finding}
+        actions={
+          <Link className="button" to="/groups/new">
+            <Icon name="gift" /> {m.secretSanta.newGroup}
+          </Link>
+        }
+      />
+
+      <SecretSantaHomeCard />
 
       <div className="home-grid">
         <section className="card" aria-labelledby="protection">
@@ -121,6 +131,46 @@ export function HomePage() {
 
       {can(user, 'users:read') && <AdminOverview />}
     </>
+  );
+}
+
+function SecretSantaHomeCard() {
+  const { m, f } = useI18n();
+  const q = useQuery(() => api.GET('/api/v1/secret-santa/groups'), []);
+  const list = q.data ?? [];
+
+  return (
+    <section className="card" style={{ marginBottom: 20 }} aria-labelledby="ss-home">
+      <div className="card-head">
+        <h2 id="ss-home">
+          {m.secretSanta.title} <span className="muted num">{q.data ? list.length : ''}</span>
+        </h2>
+        <Link to="/groups">{m.home.viewAll}</Link>
+      </div>
+      {q.data && list.length === 0 && (
+        <p className="muted">
+          {m.secretSanta.emptyText} <Link to="/groups/new">{m.secretSanta.newGroup}</Link>
+        </p>
+      )}
+      {list.length > 0 && (
+        <ul className="rows">
+          {list.slice(0, 3).map((g) => (
+            <li key={g.id}>
+              <Link to={`/groups/${g.id}`} className="row-main plain">
+                <span className="row-title">{g.name}</span>
+                <span className="row-meta">
+                  {m.secretSanta.themes[g.theme]} ·{' '}
+                  {f(m.secretSanta.participantsCount, { n: String(g.participantCount) })}
+                </span>
+              </Link>
+              <Badge tone={g.status === 'drawn' ? 'success' : 'warning'}>
+                {m.secretSanta.statuses[g.status]}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

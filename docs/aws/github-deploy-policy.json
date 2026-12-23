@@ -19,7 +19,7 @@
         "cloudformation:ListStackResources",
         "cloudformation:GetTemplate"
       ],
-      "Resource": "arn:aws:cloudformation:*:*:stack/nestjs-base-api-*/*"
+      "Resource": "arn:aws:cloudformation:*:*:stack/papelzin-api-*/*"
     },
     {
       "Sid": "CloudFormationGlobal",
@@ -36,15 +36,15 @@
       "Effect": "Allow",
       "Action": "s3:*",
       "Resource": [
-        "arn:aws:s3:::nestjs-base-api-*",
-        "arn:aws:s3:::nestjs-base-api-*/*"
+        "arn:aws:s3:::papelzin-api-*",
+        "arn:aws:s3:::papelzin-api-*/*"
       ]
     },
     {
       "Sid": "LambdaFunctions",
       "Effect": "Allow",
       "Action": "lambda:*",
-      "Resource": "arn:aws:lambda:*:*:function:nestjs-base-api-*"
+      "Resource": "arn:aws:lambda:*:*:function:papelzin-api-*"
     },
     {
       "Sid": "LambdaEventSourceMappings",
@@ -82,7 +82,7 @@
         "iam:TagRole",
         "iam:UntagRole"
       ],
-      "Resource": "arn:aws:iam::*:role/nestjs-base-api-*"
+      "Resource": "arn:aws:iam::*:role/papelzin-api-*"
     },
     {
       "Sid": "ApiGateway",
@@ -107,7 +107,7 @@
         "logs:ListTagsForResource",
         "logs:ListTagsLogGroup"
       ],
-      "Resource": "arn:aws:logs:*:*:log-group:/aws/lambda/nestjs-base-api-*"
+      "Resource": "arn:aws:logs:*:*:log-group:/aws/lambda/papelzin-api-*"
     },
     {
       "Sid": "LogsDescribe",
@@ -124,9 +124,9 @@
         "events:*"
       ],
       "Resource": [
-        "arn:aws:sqs:*:*:nestjs-base-api-*",
-        "arn:aws:sns:*:*:nestjs-base-api-*",
-        "arn:aws:events:*:*:rule/nestjs-base-api-*"
+        "arn:aws:sqs:*:*:papelzin-api-*",
+        "arn:aws:sns:*:*:papelzin-api-*",
+        "arn:aws:events:*:*:rule/papelzin-api-*"
       ]
     },
     {
@@ -140,7 +140,7 @@
         "cloudwatch:UntagResource",
         "cloudwatch:ListTagsForResource"
       ],
-      "Resource": "arn:aws:cloudwatch:*:*:alarm:nestjs-base-api-*"
+      "Resource": "arn:aws:cloudwatch:*:*:alarm:papelzin-api-*"
     },
     {
       "Sid": "ReadSecrets",
@@ -149,7 +149,7 @@
         "ssm:GetParameter",
         "ssm:GetParameters"
       ],
-      "Resource": "arn:aws:ssm:*:*:parameter/nestjs-base-api/*"
+      "Resource": "arn:aws:ssm:*:*:parameter/papelzin-api/*"
     },
     {
       "Sid": "CloudFrontWeb",
