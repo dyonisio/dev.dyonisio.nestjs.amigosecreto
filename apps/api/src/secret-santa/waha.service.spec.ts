@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { WahaService } from './waha.service';
 
-function makeService(values: Record<string, string> = {}) {
+function makeService(values: Record<string, string | number | undefined> = {}) {
   const config = {
     get: <T>(key: string, fallback?: T): T =>
       key in values ? (values[key] as T) : (fallback as T),
@@ -75,5 +75,114 @@ describe('WahaService', () => {
     );
     expect(await waha.sendText('5515@c.us', 'Falha HTTP')).toBe(false);
     expect(await waha.sendText('5515@c.us', 'Erro rede')).toBe(false);
+  });
+
+  it('sendBatch envia mensagem única na hora e enfileira lote no SQS quando configurado', async () => {
+    const disabled = makeService();
+    expect(await disabled.sendBatch([])).toEqual({ sent: 0, queued: 0, failed: 0 });
+    expect(await disabled.sendBatch([{ chatId: '1@c.us', text: 'Oi' }])).toEqual({
+      sent: 0,
+      queued: 0,
+      failed: 1,
+    });
+
+    const waha = makeService({
+      'waha.apiUrl': 'https://waha.example.com',
+      'waha.apiKey': 'k1',
+      'waha.queueUrl': 'https://sqs.us-east-2.amazonaws.com/123/wa',
+      'waha.sqsRegion': 'us-east-2',
+    });
+
+    const sendTextSpy = jest
+      .spyOn(waha, 'sendText')
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+
+    // Mensagem única: sempre imediata, mesmo com SQS configurado
+    expect(await waha.sendBatch([{ chatId: '1@c.us', text: 'Única' }])).toEqual({
+      sent: 1,
+      queued: 0,
+      failed: 0,
+    });
+    expect(await waha.sendBatch([{ chatId: '1@c.us', text: 'Falha' }])).toEqual({
+      sent: 0,
+      queued: 0,
+      failed: 1,
+    });
+    expect(sendTextSpy).toHaveBeenCalledTimes(2);
+
+    // Lote (2+): publica na fila SQS (e lida com falha de enfileiramento)
+    const sqsQueue = waha.getSqsQueue();
+    expect(sqsQueue).not.toBeNull();
+    expect(waha.getSqsQueue()).toBe(sqsQueue); // cached
+    const enqueueSpy = jest
+      .spyOn(sqsQueue!, 'enqueue')
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('sqs down'));
+
+    const batch = [
+      { chatId: '1@c.us', text: 'A' },
+      { chatId: '2@c.us', text: 'B' },
+    ];
+    expect(await waha.sendBatch(batch)).toEqual({ sent: 0, queued: 2, failed: 0 });
+    expect(enqueueSpy).toHaveBeenCalledWith({ items: batch }, 0);
+    expect(await waha.sendBatch(batch)).toEqual({ sent: 0, queued: 0, failed: 2 });
+  });
+
+  it('sendBatch usa fila temporizada local (20–60s) sem SQS e limpa timer no destroy', async () => {
+    jest.useFakeTimers();
+    try {
+      const waha = makeService({
+        'waha.apiUrl': 'https://waha.example.com',
+        'waha.apiKey': 'k1',
+        'waha.batchMinDelaySeconds': 20,
+        'waha.batchMaxDelaySeconds': 20,
+      });
+      expect(waha.getSqsQueue()).toBeNull();
+
+      const sendTextSpy = jest.spyOn(waha, 'sendText').mockResolvedValue(true);
+
+      const res = await waha.sendBatch([
+        { chatId: '1@c.us', text: 'Primeira' },
+        { chatId: '2@c.us', text: 'Segunda' },
+        { chatId: '3@c.us', text: 'Terceira' },
+      ]);
+      expect(res).toEqual({ sent: 0, queued: 3, failed: 0 });
+
+      // 1ª sai imediatamente; 2ª só depois de 20s
+      await Promise.resolve();
+      expect(sendTextSpy).toHaveBeenCalledTimes(1);
+      expect(sendTextSpy).toHaveBeenCalledWith('1@c.us', 'Primeira');
+
+      await jest.advanceTimersByTimeAsync(19_000);
+      expect(sendTextSpy).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(1_000);
+      expect(sendTextSpy).toHaveBeenCalledTimes(2);
+      expect(sendTextSpy).toHaveBeenLastCalledWith('2@c.us', 'Segunda');
+
+      // Destroy cancela timer pendente antes da 3ª
+      waha.onModuleDestroy();
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(sendTextSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('sendBatch envia inline quando sem SQS e maxDelaySeconds = 0 (modo teste)', async () => {
+    const waha = makeService({
+      'waha.apiUrl': 'https://waha.example.com',
+      'waha.apiKey': 'k1',
+      'waha.batchMinDelaySeconds': 0,
+      'waha.batchMaxDelaySeconds': 0,
+    });
+    jest.spyOn(waha, 'sendText').mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const res = await waha.sendBatch([
+      { chatId: '1@c.us', text: 'Ok' },
+      { chatId: '2@c.us', text: 'Fail' },
+    ]);
+    expect(res).toEqual({ sent: 1, queued: 0, failed: 1 });
+    waha.onModuleDestroy();
   });
 });

@@ -321,7 +321,7 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .set('Authorization', `Bearer ${owner.token}`)
       .send({ message: 'Confiram o número da Havaiana!' })
       .expect(201);
-    expect(notifyRes.body).toEqual({ sent: 1, skipped: 3 });
+    expect(notifyRes.body).toEqual({ sent: 1, queued: 0, skipped: 3 });
 
     // 7. Todos preenchem a numeração da Havaiana (tentar sortear antes avisa missingGiftInfo)
     await http()
@@ -935,7 +935,7 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .set('Authorization', `Bearer ${owner.token}`)
       .send({})
       .expect(201);
-    expect(openNotify.body).toEqual({ sent: 3, skipped: 1 });
+    expect(openNotify.body).toEqual({ sent: 3, queued: 0, skipped: 1 });
 
     // Sorteia -> envia WhatsApp automático para os 4 confirmados; não pode sortear 2x, nem remover participante, nem self-join
     sendSpy.mockClear();

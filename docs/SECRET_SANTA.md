@@ -29,6 +29,7 @@ Documentação do módulo `secret-santa` (`apps/api/src/secret-santa/` e `apps/w
   - Tanto participantes **sem cadastro** (`POST /secret-santa/guest/:token/whatsapp/opt-in`) quanto **contas logadas** (`POST /secret-santa/groups/:id/whatsapp/opt-in`) podem gerar um código único `PAPEL-XXXXXX` e abrir o botão `wa.me` para enviar a mensagem de confirmação ao bot Papelzin.
   - Quando a mensagem chega no WAHA, o webhook `POST /secret-santa/whatsapp/webhook` valida o segredo (`WAHA_WEBHOOK_SECRET`), encontra o código `PAPEL-XXXXXX`, salva `whatsappChatId` + `whatsappOptInAt` e responde confirmando a ativação + link pessoal.
   - No painel do organizador aparece quem já ativou (`✓ WhatsApp ativo`) e um botão **"Avisar confirmados no WhatsApp"** (`POST /secret-santa/groups/:id/whatsapp/notify`) que dispara apenas para quem fez opt-in. Avisos de sorteio e perguntas anônimas também são enviados automaticamente no WhatsApp para quem ativou.
+  - **Fila anti-bloqueio para lotes (`WhatsappQueue` / `whatsappWorker`)**: mensagens únicas (confirmação do webhook, pergunta/resposta anônima ou disparo para 1 pessoa) saem **na hora**; envios em lote (2+ destinatários) são encadeados via Amazon SQS (`DelaySeconds` aleatório entre **20s e 60s** entre cada mensagem) ou fila temporizada em memória em ambiente local.
 
 ## Tabelas
 

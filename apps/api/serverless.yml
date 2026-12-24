@@ -83,6 +83,10 @@ provider:
     WAHA_BOT_PHONE: ${param:wahaBotPhone, ''}
     WAHA_API_KEY: ${ssm:/${self:service}/${sls:stage}/WAHA_API_KEY, ''}
     WAHA_WEBHOOK_SECRET: ${ssm:/${self:service}/${sls:stage}/WAHA_WEBHOOK_SECRET, ''}
+    # Fila anti-bloqueio para envios em lote (espaçamento aleatório 20–60s entre mensagens)
+    WAHA_QUEUE_URL: !Ref WhatsappQueue
+    WAHA_BATCH_MIN_DELAY_SECONDS: ${param:wahaBatchMinDelaySeconds, '20'}
+    WAHA_BATCH_MAX_DELAY_SECONDS: ${param:wahaBatchMaxDelaySeconds, '60'}
 
     # Logs em JSON (CloudWatch Logs Insights): fatal | error | warn | info | debug
     LOG_LEVEL: ${param:logLevel, 'info'}
@@ -100,12 +104,14 @@ provider:
           Resource:
             - arn:aws:ses:${aws:region}:${aws:accountId}:identity/*
             - arn:aws:ses:${aws:region}:${aws:accountId}:configuration-set/*
-        # A API publica e-mails na fila; o worker os consome (permissão de consumo
-        # é adicionada automaticamente pelo evento sqs da função mailWorker)
+        # A API publica e-mails e lotes de WhatsApp nas filas; os workers consomem e
+        # o whatsappWorker reenfileira o restante do lote com DelaySeconds (20–60s)
         - Effect: Allow
           Action:
             - sqs:SendMessage
-          Resource: !GetAtt MailQueue.Arn
+          Resource:
+            - !GetAtt MailQueue.Arn
+            - !GetAtt WhatsappQueue.Arn
         # Upload/download de arquivos. As URLs assinadas herdam estas permissões:
         # a Lambda autoriza, o navegador envia/baixa direto do S3.
         - Effect: Allow
@@ -169,6 +175,17 @@ functions:
           arn: !GetAtt MailQueue.Arn
           batchSize: 10
           maximumBatchingWindow: 5
+          functionResponseType: ReportBatchItemFailures
+
+  # Consome a fila de WhatsApp em lote: envia 1 mensagem e agenda a próxima em 20–60s
+  whatsappWorker:
+    handler: dist/secret-santa/whatsapp/whatsapp-worker-handler.handler
+    memorySize: 256
+    timeout: 30
+    events:
+      - sqs:
+          arn: !GetAtt WhatsappQueue.Arn
+          batchSize: 1
           functionResponseType: ReportBatchItemFailures
 
   # Aplica as migrations pendentes. Sem evento: o deploy (GitHub Actions) a invoca antes de
@@ -246,6 +263,22 @@ resources:
       Type: AWS::SQS::Queue
       Properties:
         QueueName: ${self:service}-${sls:stage}-mail-dlq
+        MessageRetentionPeriod: 1209600
+
+    # Fila anti-bloqueio para lotes de WhatsApp (1 mensagem por vez, com DelaySeconds 20–60s)
+    WhatsappQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:service}-${sls:stage}-whatsapp
+        VisibilityTimeout: 180
+        RedrivePolicy:
+          deadLetterTargetArn: !GetAtt WhatsappDeadLetterQueue.Arn
+          maxReceiveCount: 3
+
+    WhatsappDeadLetterQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:service}-${sls:stage}-whatsapp-dlq
         MessageRetentionPeriod: 1209600
 
     # ---------- Alarmes ----------

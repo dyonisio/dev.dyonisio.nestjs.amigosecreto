@@ -751,10 +751,15 @@ export class WhatsappOptInDto {
 }
 
 export class WhatsappNotifyResultDto {
-  @ApiProperty()
+  @ApiProperty({ description: 'Messages sent immediately (single-recipient delivery).' })
   sent: number;
 
-  @ApiProperty()
+  @ApiProperty({
+    description: 'Messages queued in the anti-ban batch queue (20–60s spacing between each).',
+  })
+  queued: number;
+
+  @ApiProperty({ description: 'Participants without WhatsApp opt-in or that failed to enqueue.' })
   skipped: number;
 }
 

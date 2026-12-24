@@ -1346,6 +1346,7 @@ export class SecretSantaService {
 
   /**
    * Dispara um lembrete pelo bot WAHA SOMENTE para participantes que confirmaram opt-in.
+   * Mensagem única sai na hora; lote (2+ pessoas) entra na fila anti-bloqueio (20–60s).
    */
   async notifyOptedInWhatsapp(
     groupId: string,
@@ -1358,7 +1359,7 @@ export class SecretSantaService {
     }
 
     const participants = await this.participants.find({ where: { groupId } });
-    let sent = 0;
+    const batch: Array<{ chatId: string; text: string }> = [];
     let skipped = 0;
 
     for (const p of participants) {
@@ -1373,13 +1374,15 @@ export class SecretSantaService {
           ? 'Acesse seu link para conferir ou preencher seus dados de presente:'
           : 'Acesse seu link para abrir seu papelzin e ver perguntas anônimas:';
       const text = `🎁 *${group.name}* (${this.config.get<string>('app.name', 'Papelzin')})\n\nOi, ${p.displayName}!\n${customLine}${statusHint}\n${accessUrl}`;
-
-      const ok = await this.waha.sendText(p.whatsappChatId, text);
-      if (ok) sent++;
-      else skipped++;
+      batch.push({ chatId: p.whatsappChatId, text });
     }
 
-    return { sent, skipped };
+    const result = await this.waha.sendBatch(batch);
+    return {
+      sent: result.sent,
+      queued: result.queued,
+      skipped: skipped + result.failed,
+    };
   }
 
   // ==================== HELPERS INTERNOS ====================
@@ -1521,6 +1524,7 @@ export class SecretSantaService {
     group: SecretSantaGroup,
     participants: SecretSantaParticipant[],
   ): Promise<void> {
+    const whatsappBatch: Array<{ chatId: string; text: string }> = [];
     for (const p of participants) {
       const revealUrl = this.participantAccessUrl(group, p);
       const recipient = await this.resolveNotificationRecipient(p);
@@ -1535,8 +1539,11 @@ export class SecretSantaService {
         const msg =
           `🎉 *O sorteio de "${group.name}" já saiu!*\n\n` +
           `Oi, ${p.displayName}! Clique abaixo para abrir seu papelzin e descobrir quem você tirou (sigilo total!):\n${revealUrl}`;
-        await this.waha.sendText(p.whatsappChatId, msg);
+        whatsappBatch.push({ chatId: p.whatsappChatId, text: msg });
       }
+    }
+    if (whatsappBatch.length > 0) {
+      await this.waha.sendBatch(whatsappBatch);
     }
   }
 

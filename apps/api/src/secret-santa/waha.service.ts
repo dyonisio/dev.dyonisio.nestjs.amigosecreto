@@ -1,6 +1,13 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { SQSClient } from '@aws-sdk/client-sqs';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  pickBatchDelaySeconds,
+  SqsWhatsappQueue,
+  WhatsappBatchResult,
+  WhatsappMessageItem,
+} from './whatsapp/whatsapp-queue';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_PATTERN = /\b(PAPEL-[A-Z0-9]{6})\b/i;
@@ -13,14 +20,29 @@ export interface WahaOptInPrompt {
 }
 
 /**
- * Cliente fino para a API do WAHA (WhatsApp HTTP API) com suporte a double opt-in
- * iniciado pelo usuário (evita banimento no WhatsApp e resolve @c.us / @lid automaticamente).
+ * Cliente fino para a API do WAHA (WhatsApp HTTP API) com:
+ * - double opt-in iniciado pelo usuário (resolve @c.us / @lid e reduz risco de banimento);
+ * - envio imediato para mensagens únicas;
+ * - fila anti-bloqueio (intervalo aleatório 20–60s) para envios em lote (SQS na AWS Lambda
+ *   ou fila temporizada em memória em ambiente local).
  */
 @Injectable()
-export class WahaService {
+export class WahaService implements OnModuleDestroy {
   private readonly logger = new Logger(WahaService.name);
+  private sqsQueue: SqsWhatsappQueue | null | undefined;
+  private readonly localQueue: WhatsappMessageItem[] = [];
+  private localTimer: ReturnType<typeof setTimeout> | null = null;
+  private localProcessing = false;
 
   constructor(private readonly config: ConfigService) {}
+
+  onModuleDestroy(): void {
+    if (this.localTimer) {
+      clearTimeout(this.localTimer);
+      this.localTimer = null;
+    }
+    this.localQueue.length = 0;
+  }
 
   get apiUrl(): string {
     return this.config.get<string>('waha.apiUrl', '');
@@ -43,8 +65,27 @@ export class WahaService {
     return this.config.get<string>('waha.webhookSecret', '');
   }
 
+  get batchDelayRange(): { minSeconds: number; maxSeconds: number } {
+    const minSeconds = this.config.get<number>('waha.batchMinDelaySeconds', 20);
+    const maxSeconds = this.config.get<number>('waha.batchMaxDelaySeconds', 60);
+    return { minSeconds, maxSeconds };
+  }
+
   isEnabled(): boolean {
     return Boolean(this.apiUrl && this.apiKey);
+  }
+
+  /** Retorna a fila SQS quando `WAHA_QUEUE_URL` está configurada (Lambda em produção). */
+  getSqsQueue(): SqsWhatsappQueue | null {
+    if (this.sqsQueue !== undefined) return this.sqsQueue;
+    const queueUrl = this.config.get<string>('waha.queueUrl');
+    if (!queueUrl) {
+      this.sqsQueue = null;
+      return null;
+    }
+    const region = this.config.get<string>('waha.sqsRegion', 'us-east-1');
+    this.sqsQueue = new SqsWhatsappQueue(new SQSClient({ region }), queueUrl);
+    return this.sqsQueue;
   }
 
   /** Gera um código legível (sem 0/O/1/I) para o usuário enviar ao bot no WhatsApp. */
@@ -84,7 +125,7 @@ export class WahaService {
     return timingSafeEqual(a, b);
   }
 
-  /** Envia uma mensagem de texto pelo WAHA para um `chatId` já verificado (@c.us ou @lid). */
+  /** Envia uma mensagem única de texto na hora pelo WAHA para um `chatId` verificado. */
   async sendText(chatId: string, text: string): Promise<boolean> {
     if (!this.isEnabled()) return false;
     try {
@@ -109,6 +150,73 @@ export class WahaService {
     } catch (err) {
       this.logger.warn(`Falha ao enviar WhatsApp via WAHA: ${(err as Error).message}`);
       return false;
+    }
+  }
+
+  /**
+   * Envia 1 mensagem na hora ou enfileira lotes (2+ destinatários) com espaçamento aleatório
+   * de 20s a 60s entre cada envio para proteger o número contra bloqueio.
+   */
+  async sendBatch(items: WhatsappMessageItem[]): Promise<WhatsappBatchResult> {
+    if (items.length === 0) return { sent: 0, queued: 0, failed: 0 };
+    if (!this.isEnabled()) return { sent: 0, queued: 0, failed: items.length };
+
+    if (items.length === 1) {
+      const ok = await this.sendText(items[0].chatId, items[0].text);
+      return { sent: ok ? 1 : 0, queued: 0, failed: ok ? 0 : 1 };
+    }
+
+    const sqsQueue = this.getSqsQueue();
+    if (sqsQueue) {
+      try {
+        await sqsQueue.enqueue({ items }, 0);
+        return { sent: 0, queued: items.length, failed: 0 };
+      } catch (err) {
+        this.logger.warn(`Falha ao enfileirar lote de WhatsApp no SQS: ${(err as Error).message}`);
+        return { sent: 0, queued: 0, failed: items.length };
+      }
+    }
+
+    const { maxSeconds } = this.batchDelayRange;
+    if (maxSeconds <= 0) {
+      let sent = 0;
+      let failed = 0;
+      for (const item of items) {
+        const ok = await this.sendText(item.chatId, item.text);
+        if (ok) sent++;
+        else failed++;
+      }
+      return { sent, queued: 0, failed };
+    }
+
+    this.enqueueLocalPaced(items);
+    return { sent: 0, queued: items.length, failed: 0 };
+  }
+
+  /** Fila local em memória (para dev/VPS sem SQS): envia 1 por vez aguardando 20–60s. */
+  private enqueueLocalPaced(items: WhatsappMessageItem[]): void {
+    this.localQueue.push(...items);
+    if (!this.localProcessing && !this.localTimer) {
+      void this.drainLocalQueue();
+    }
+  }
+
+  private async drainLocalQueue(): Promise<void> {
+    this.localProcessing = true;
+    const next = this.localQueue.shift();
+    if (next) {
+      await this.sendText(next.chatId, next.text);
+    }
+    this.localProcessing = false;
+
+    if (this.localQueue.length > 0) {
+      const { minSeconds, maxSeconds } = this.batchDelayRange;
+      const delayMs = pickBatchDelaySeconds(minSeconds, maxSeconds) * 1000;
+      this.localTimer = setTimeout(() => {
+        this.localTimer = null;
+        void this.drainLocalQueue();
+      }, delayMs);
+      this.localTimer.unref?.();
     }
   }
 }

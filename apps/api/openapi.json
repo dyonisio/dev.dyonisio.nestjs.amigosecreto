@@ -13160,14 +13160,21 @@
         "type": "object",
         "properties": {
           "sent": {
-            "type": "number"
+            "type": "number",
+            "description": "Messages sent immediately (single-recipient delivery)."
+          },
+          "queued": {
+            "type": "number",
+            "description": "Messages queued in the anti-ban batch queue (20–60s spacing between each)."
           },
           "skipped": {
-            "type": "number"
+            "type": "number",
+            "description": "Participants without WhatsApp opt-in or that failed to enqueue."
           }
         },
         "required": [
           "sent",
+          "queued",
           "skipped"
         ]
       },

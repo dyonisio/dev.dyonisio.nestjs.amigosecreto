@@ -796,11 +796,14 @@ const en = {
       whatsappOptedInCount: 'WhatsApp active: {done}/{total}',
       whatsappNotifyTitle: 'Notify via Papelzin WhatsApp bot',
       whatsappNotifyHelp:
-        'Only sends to participants who confirmed notifications by messaging the bot (protects against spam/bans).',
+        'Only sends to participants who confirmed notifications by messaging the bot. Single messages go out right away; batches use a 20–60s anti-ban queue.',
       whatsappNotifyPlaceholder:
         'Optional extra note (e.g. Fill in your Havaianas size by Friday!)',
       whatsappNotifyButton: 'Send to {n} confirmed',
-      whatsappNotifySuccess: 'WhatsApp sent to {sent} participant(s) ({skipped} without opt-in).',
+      whatsappNotifySuccess:
+        'WhatsApp sent immediately to {sent} participant(s) ({skipped} without opt-in).',
+      whatsappNotifyQueued:
+        '{queued} WhatsApp messages queued with a 20–60s anti-ban delay between each ({skipped} without opt-in).',
     },
     questions: {
       title: 'Anonymous questions',
@@ -1723,11 +1726,13 @@ const ptBR: Dict = {
       whatsappOptedInCount: 'WhatsApp ativo: {done}/{total}',
       whatsappNotifyTitle: 'Avisar no WhatsApp pelo bot Papelzin',
       whatsappNotifyHelp:
-        'Envia SOMENTE para quem confirmou mandando o código ao bot (protege contra bloqueio no WhatsApp).',
+        'Envia SOMENTE para quem confirmou mandando o código ao bot. Mensagem única sai na hora; envios em lote entram na fila automática (20–60s entre cada) para evitar bloqueio.',
       whatsappNotifyPlaceholder: 'Recado opcional (ex.: Preencham o número da Havaiana até sexta!)',
       whatsappNotifyButton: 'Enviar para {n} confirmado(s)',
       whatsappNotifySuccess:
-        'WhatsApp enviado para {sent} participante(s) ({skipped} ainda não ativaram).',
+        'WhatsApp enviado na hora para {sent} participante(s) ({skipped} ainda não ativaram).',
+      whatsappNotifyQueued:
+        '{queued} mensagens colocadas na fila anti-bloqueio do WhatsApp (envio gradual entre 20s e 60s cada; {skipped} ainda não ativaram).',
     },
     questions: {
       title: 'Perguntas anônimas',

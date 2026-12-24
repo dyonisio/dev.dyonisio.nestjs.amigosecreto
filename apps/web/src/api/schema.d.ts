@@ -3133,7 +3133,11 @@ export interface components {
             message?: string | null;
         };
         WhatsappNotifyResultDto: {
+            /** @description Messages sent immediately (single-recipient delivery). */
             sent: number;
+            /** @description Messages queued in the anti-ban batch queue (20–60s spacing between each). */
+            queued: number;
+            /** @description Participants without WhatsApp opt-in or that failed to enqueue. */
             skipped: number;
         };
         ClaimParticipantDto: {

@@ -227,6 +227,18 @@ export default () => {
       session: process.env.WAHA_SESSION || 'default',
       botPhone: (process.env.WAHA_BOT_PHONE || '').replace(/\D/g, ''),
       webhookSecret: process.env.WAHA_WEBHOOK_SECRET || '',
+      /** Fila SQS para envios em lote com intervalo anti-bloqueio. Vazio = fila local em memória. */
+      queueUrl: process.env.WAHA_QUEUE_URL || undefined,
+      sqsRegion: process.env.WAHA_SQS_REGION ?? process.env.AWS_REGION ?? 'us-east-1',
+      /** Intervalo aleatório (s) entre mensagens em lote para evitar bloqueio (padrão: 20–60s; 0 em testes). */
+      batchMinDelaySeconds: toInt(
+        process.env.WAHA_BATCH_MIN_DELAY_SECONDS,
+        env === 'test' ? 0 : 20,
+      ),
+      batchMaxDelaySeconds: toInt(
+        process.env.WAHA_BATCH_MAX_DELAY_SECONDS,
+        env === 'test' ? 0 : 60,
+      ),
     },
   };
 };

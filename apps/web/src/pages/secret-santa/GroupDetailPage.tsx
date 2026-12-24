@@ -1127,10 +1127,15 @@ export function GroupDetailPage() {
                       if (error || !data) throw error;
                       setWaBroadcastMsg('');
                       setNotice(
-                        f(m.secretSanta.manage.whatsappNotifySuccess, {
-                          sent: String(data.sent),
-                          skipped: String(data.skipped),
-                        }),
+                        data.queued > 0
+                          ? f(m.secretSanta.manage.whatsappNotifyQueued, {
+                              queued: String(data.queued),
+                              skipped: String(data.skipped),
+                            })
+                          : f(m.secretSanta.manage.whatsappNotifySuccess, {
+                              sent: String(data.sent),
+                              skipped: String(data.skipped),
+                            }),
                       );
                     });
                   }}
