@@ -277,25 +277,28 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .expect(200);
     expect(ignored2.body.matched).toBe(false);
 
-    const ignored3 = await http()
+    // 1ª mensagem de um número novo (ainda não preenchido em nenhum participante) já o salva como número seguro global!
+    const globalFirst = await http()
       .post('/api/v1/secret-santa/whatsapp/webhook?secret=hook-ok')
       .send({
         event: 'message',
-        payload: { fromMe: false, from: '5515988887777@c.us', body: 'Oi tudo bem?' },
+        payload: { fromMe: false, from: '5515966665555@c.us', body: 'Oi tudo bem?' },
       })
       .expect(200);
-    expect(ignored3.body.matched).toBe(false);
+    expect(globalFirst.body.matched).toBe(true);
+    expect(globalFirst.body.participantId).toBeNull();
 
+    // 2ª mensagem aleatória do mesmo número já verificado (com código inexistente) não faz spam
     const ignored4 = await http()
       .post('/api/v1/secret-santa/whatsapp/webhook?secret=hook-ok')
       .send({
         event: 'message',
-        payload: { fromMe: false, from: '5515988887777@c.us', body: 'Código PAPEL-ZZZZZZ' },
+        payload: { fromMe: false, from: '5515966665555@c.us', body: 'Código PAPEL-ZZZZZZ' },
       })
       .expect(200);
     expect(ignored4.body.matched).toBe(false);
 
-    // Tio Carlos manda a mensagem com o código dele -> confirma opt-in e recebe resposta do bot!
+    // Tio Carlos manda a mensagem com o código dele -> confirma opt-in e salva o número globalmente!
     const matched = await http()
       .post('/api/v1/secret-santa/whatsapp/webhook')
       .set('x-waha-webhook-secret', 'hook-ok')
@@ -304,7 +307,7 @@ describe('Secret Santa / Papelzin (e2e)', () => {
         payload: {
           fromMe: false,
           from: '5515999991111@c.us',
-          body: `Oi Papelzin! Quero receber avisos. Código: ${carlosOptIn.body.code}`,
+          body: `Oi Papelzin! Quero receber avisos. (Ref: ${carlosOptIn.body.code})`,
         },
       })
       .expect(200);
@@ -322,6 +325,23 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .send({ message: 'Confiram o número da Havaiana!' })
       .expect(201);
     expect(notifyRes.body).toEqual({ sent: 1, queued: 0, skipped: 3 });
+
+    // Caso "mãe + filho" (verificação global): ao informar um celular já verificado antes
+    // (mesmo em outro formato BR, sem 55 / com máscara), já ativa automaticamente sem nova msg!
+    const autoVerified = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/opt-in`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ whatsappPhone: '(15) 96666-5555' })
+      .expect(201);
+    expect(autoVerified.body.optedIn).toBe(true);
+
+    // Trocar o telefone do organizador para um número ainda não verificado limpa o opt-in antigo
+    const unverifiedAgain = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/opt-in`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ whatsappPhone: '15977776666' })
+      .expect(201);
+    expect(unverifiedAgain.body.optedIn).toBe(false);
 
     // 7. Todos preenchem a numeração da Havaiana (tentar sortear antes avisa missingGiftInfo)
     await http()
@@ -902,31 +922,65 @@ describe('Secret Santa / Papelzin (e2e)', () => {
     const optMember = await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/opt-in`)
       .set('Authorization', `Bearer ${member.token}`)
-      .send({})
+      .send({ whatsappPhone: '15999000001' })
       .expect(201);
-    const optA = await http()
+    // pA e pB compartilham o MESMO celular (ex.: mãe e filho): 1 única mensagem ativa ambos!
+    await http()
       .post(`/api/v1/secret-santa/guest/${tokenA}/whatsapp/opt-in`)
       .set('x-guest-pin-token', pinA.body.pinSessionToken)
-      .send({})
+      .send({ whatsappPhone: '(15) 99900-0002' })
       .expect(201);
-    const optB = await http()
+    await http()
       .post(`/api/v1/secret-santa/guest/${claimB.body.guestToken}/whatsapp/opt-in`)
-      .send({})
+      .send({ whatsappPhone: '15999000002' })
       .expect(201);
 
-    for (const [idx, opt] of [optOwner, optMember, optA, optB].entries()) {
-      await http()
-        .post('/api/v1/secret-santa/whatsapp/webhook?secret=ok')
-        .send({
-          event: 'message.any',
-          payload: {
-            fromMe: false,
-            from: `551599900000${idx}@c.us`,
-            body: `Quero avisos ${opt.body.code}`,
-          },
-        })
-        .expect(200);
-    }
+    // Owner via código + @c.us (preenche whatsappPhone automaticamente)
+    await http()
+      .post('/api/v1/secret-santa/whatsapp/webhook?secret=ok')
+      .send({
+        event: 'message.any',
+        payload: {
+          fromMe: false,
+          from: '5515999000000@c.us',
+          body: `Quero avisos ${optOwner.body.code}`,
+        },
+      })
+      .expect(200);
+
+    // Member via @lid (resolvido por resolvePhoneFromLid)
+    const lidSpy = jest.spyOn(waha, 'resolvePhoneFromLid').mockResolvedValue('5515999000001@c.us');
+    await http()
+      .post('/api/v1/secret-santa/whatsapp/webhook?secret=ok')
+      .send({
+        event: 'message',
+        payload: {
+          fromMe: false,
+          from: '998877665544@lid',
+          body: `Oi ${optMember.body.code}`,
+        },
+      })
+      .expect(200);
+    lidSpy.mockRestore();
+
+    // Mãe + filho (pA e pB) mandam 1 única mensagem "Oi" sem código -> ativa OS DOIS de uma vez!
+    sendSpy.mockClear();
+    const multiMatch = await http()
+      .post('/api/v1/secret-santa/whatsapp/webhook?secret=ok')
+      .send({
+        event: 'message',
+        payload: {
+          fromMe: false,
+          from: '5515999000002@c.us',
+          body: 'Oi Papelzin!',
+        },
+      })
+      .expect(200);
+    expect(multiMatch.body.matched).toBe(true);
+    expect(sendSpy).toHaveBeenCalledWith(
+      '5515999000002@c.us',
+      expect.stringContaining('2 participações'),
+    );
 
     // Disparo em grupo ainda aberto, simulando 1 falha de envio (skipped++) e sem mensagem customizada
     sendSpy.mockResolvedValueOnce(false);

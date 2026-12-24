@@ -24,11 +24,11 @@ Documentação do módulo `secret-santa` (`apps/api/src/secret-santa/` e `apps/w
   - O organizador pode **duplicar** um grupo (`POST /secret-santa/groups/:id/duplicate`) mantendo participantes, grupos familiares e restrições em um novo rascunho para testes (sem copiar confirmações de WhatsApp).
 - **Perguntas anônimas (`secret_santa_questions`)**:
   - Após revelar quem tirou, o participante pode enviar perguntas anônimas ao sorteado e responder às perguntas anônimas recebidas (o autor nunca é retornado ao destinatário).
-- **Notificações via WhatsApp (WAHA — Double Opt-In anti-banimento)**:
+- **Notificações via WhatsApp (WAHA — Verificação global anti-banimento)**:
   - Campo opcional de celular/WhatsApp (`whatsappPhone`) junto ao e-mail no cadastro/edição de participantes, no **"Sou eu!"** e no portal do convidado.
-  - Tanto participantes **sem cadastro** (`POST /secret-santa/guest/:token/whatsapp/opt-in`) quanto **contas logadas** (`POST /secret-santa/groups/:id/whatsapp/opt-in`) podem gerar um código único `PAPEL-XXXXXX` e abrir o botão `wa.me` para enviar a mensagem de confirmação ao bot Papelzin.
-  - Quando a mensagem chega no WAHA, o webhook `POST /secret-santa/whatsapp/webhook` valida o segredo (`WAHA_WEBHOOK_SECRET`), encontra o código `PAPEL-XXXXXX`, salva `whatsappChatId` + `whatsappOptInAt` e responde confirmando a ativação + link pessoal.
-  - No painel do organizador aparece quem já ativou (`✓ WhatsApp ativo`) e um botão **"Avisar confirmados no WhatsApp"** (`POST /secret-santa/groups/:id/whatsapp/notify`) que dispara apenas para quem fez opt-in. Avisos de sorteio e perguntas anônimas também são enviados automaticamente no WhatsApp para quem ativou.
+  - Assim que uma pessoa envia **1 mensagem** ao bot Papelzin (seja pelo botão direto **"Ativar avisos no WhatsApp"** ou mandando um simples `"Oi"`), o webhook `POST /secret-santa/whatsapp/webhook` normaliza o número (resolvendo `+55`, formatação e 9º dígito BR) e o salva globalmente em `secret_santa_whatsapp_contacts`.
+  - A partir disso, todos os participantes com aquele celular já ficam ativos (ex.: mãe gerenciando ela e o filho) e qualquer novo preenchimento desse mesmo número no site ativa o WhatsApp **automaticamente**, sem precisar mandar outra mensagem.
+  - No painel do organizador aparece quem já ativou (`✓ WhatsApp ativo`) e um botão **"Avisar confirmados no WhatsApp"** (`POST /secret-santa/groups/:id/whatsapp/notify`) que dispara apenas para quem confirmou. Avisos de sorteio e perguntas anônimas também são enviados automaticamente no WhatsApp para quem ativou.
   - **Fila anti-bloqueio para lotes (`WhatsappQueue` / `whatsappWorker`)**: mensagens únicas (confirmação do webhook, pergunta/resposta anônima ou disparo para 1 pessoa) saem **na hora**; envios em lote (2+ destinatários) são encadeados via Amazon SQS (`DelaySeconds` aleatório entre **20s e 60s** entre cada mensagem) ou fila temporizada em memória em ambiente local.
 
 ## Tabelas
@@ -37,8 +37,9 @@ Documentação do módulo `secret-santa` (`apps/api/src/secret-santa/` e `apps/w
 - `secret_santa_participants`
 - `secret_santa_exclusions`
 - `secret_santa_questions`
+- `secret_santa_whatsapp_contacts`
 
-Migrations: `1762300000000-AddSecretSanta.ts`, `1762400000000-AddSecretSantaFamilyGroups.ts` e `1762500000000-AddSecretSantaWhatsapp.ts` (em `apps/api/src/database/migrations/`).
+Migrations: `1762300000000-AddSecretSanta.ts`, `1762400000000-AddSecretSantaFamilyGroups.ts`, `1762500000000-AddSecretSantaWhatsapp.ts` e `1762600000000-AddSecretSantaWhatsappContacts.ts` (em `apps/api/src/database/migrations/`).
 
 ## E-mails
 

@@ -105,14 +105,37 @@ export class WahaService implements OnModuleDestroy {
     return match ? match[1].toUpperCase() : null;
   }
 
-  /** Monta o link `wa.me` pré-preenchido com a mensagem de opt-in para o número do bot. */
+  /** Monta o link `wa.me` pré-preenchido com a mensagem amigável de ativação para o número do bot. */
   buildOptInPrompt(code: string, groupName: string): WahaOptInPrompt {
-    const messageText = `Oi Papelzin! Quero receber notificações do sorteio "${groupName}" no WhatsApp. Código: ${code}`;
+    const messageText = `Oi Papelzin! Quero receber avisos do sorteio "${groupName}" no WhatsApp! (Ref: ${code})`;
     const phone = this.botPhone;
     const whatsappUrl = phone
       ? `https://wa.me/${phone}?text=${encodeURIComponent(messageText)}`
       : null;
     return { code, botPhone: phone, whatsappUrl, messageText };
+  }
+
+  /**
+   * Quando o WAHA entrega um remetente no formato `@lid` sem telefone no payload, consulta
+   * `/api/{session}/lids/{lid}` para tentar resolver o número real (`pn`) e salvá-lo globalmente.
+   */
+  async resolvePhoneFromLid(lidChatId: string): Promise<string | null> {
+    if (!this.isEnabled() || !lidChatId.toLowerCase().endsWith('@lid')) return null;
+    try {
+      const response = await fetch(
+        `${this.apiUrl}/api/${encodeURIComponent(this.session)}/lids/${encodeURIComponent(lidChatId)}`,
+        {
+          method: 'GET',
+          headers: { 'X-Api-Key': this.apiKey },
+          signal: AbortSignal.timeout(5_000),
+        },
+      );
+      if (!response.ok) return null;
+      const body = (await response.json()) as { pn?: unknown };
+      return typeof body?.pn === 'string' && body.pn.trim() ? body.pn.trim() : null;
+    } catch {
+      return null;
+    }
   }
 
   /** Valida o segredo configurado para o webhook do WAHA em tempo constante. */

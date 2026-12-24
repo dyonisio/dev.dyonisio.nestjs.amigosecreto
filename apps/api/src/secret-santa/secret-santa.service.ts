@@ -64,6 +64,7 @@ import { SecretSantaExclusion } from './entities/secret-santa-exclusion.entity';
 import { SecretSantaGroup } from './entities/secret-santa-group.entity';
 import { SecretSantaParticipant } from './entities/secret-santa-participant.entity';
 import { SecretSantaQuestion } from './entities/secret-santa-question.entity';
+import { SecretSantaWhatsappContact } from './entities/secret-santa-whatsapp-contact.entity';
 import {
   defaultGiftFieldsForTheme,
   FamilyGroup,
@@ -71,6 +72,11 @@ import {
   isGiftInfoComplete,
 } from './secret-santa.types';
 import { WahaService } from './waha.service';
+import {
+  canonicalPhoneKey,
+  extractDigitsPhone,
+  extractSenderPhoneFromWahaPayload,
+} from './whatsapp/phone-normalizer';
 
 interface GuestPinPayload {
   sub: string;
@@ -92,6 +98,8 @@ export class SecretSantaService {
     private readonly exclusions: Repository<SecretSantaExclusion>,
     @InjectRepository(SecretSantaQuestion)
     private readonly questions: Repository<SecretSantaQuestion>,
+    @InjectRepository(SecretSantaWhatsappContact)
+    private readonly whatsappContacts: Repository<SecretSantaWhatsappContact>,
     private readonly dataSource: DataSource,
     private readonly users: UsersService,
     private readonly encryption: EncryptionService,
@@ -411,21 +419,21 @@ export class SecretSantaService {
     for (const item of items) {
       const rawToken = randomBytes(24).toString('base64url');
       const prefs = item.giftPreferences ?? null;
-      created.push(
-        this.participants.create({
-          groupId,
-          userId: null,
-          displayName: item.displayName,
-          nickname: item.nickname ?? null,
-          contactEmail: item.contactEmail ?? null,
-          whatsappPhone: item.whatsappPhone ?? null,
-          claimStatus: 'unclaimed',
-          accessTokenHash: sha256(rawToken),
-          accessTokenEncrypted: this.encryption.encrypt(rawToken),
-          giftPreferences: prefs,
-          giftInfoCompleted: isGiftInfoComplete(prefs, group.giftFields),
-        }),
-      );
+      const createdParticipant = this.participants.create({
+        groupId,
+        userId: null,
+        displayName: item.displayName,
+        nickname: item.nickname ?? null,
+        contactEmail: item.contactEmail ?? null,
+        whatsappPhone: item.whatsappPhone ?? null,
+        claimStatus: 'unclaimed',
+        accessTokenHash: sha256(rawToken),
+        accessTokenEncrypted: this.encryption.encrypt(rawToken),
+        giftPreferences: prefs,
+        giftInfoCompleted: isGiftInfoComplete(prefs, group.giftFields),
+      });
+      await this.applyGlobalWhatsappVerification(createdParticipant, false);
+      created.push(createdParticipant);
     }
 
     const saved = await this.participants.save(created);
@@ -446,7 +454,10 @@ export class SecretSantaService {
     if (dto.displayName !== undefined) participant.displayName = dto.displayName;
     if (dto.nickname !== undefined) participant.nickname = dto.nickname;
     if (dto.contactEmail !== undefined) participant.contactEmail = dto.contactEmail;
-    if (dto.whatsappPhone !== undefined) participant.whatsappPhone = dto.whatsappPhone;
+    if (dto.whatsappPhone !== undefined && dto.whatsappPhone !== participant.whatsappPhone) {
+      participant.whatsappPhone = dto.whatsappPhone;
+      await this.applyGlobalWhatsappVerification(participant, true);
+    }
     if (dto.giftPreferences !== undefined) {
       participant.giftPreferences = this.mergePreferences(
         participant.giftPreferences,
@@ -948,7 +959,10 @@ export class SecretSantaService {
     participant.accessTokenHash = sha256(guestToken);
     participant.accessTokenEncrypted = this.encryption.encrypt(guestToken);
     if (dto.email) participant.contactEmail = dto.email;
-    if (dto.whatsappPhone) participant.whatsappPhone = dto.whatsappPhone;
+    if (dto.whatsappPhone !== undefined && dto.whatsappPhone !== participant.whatsappPhone) {
+      participant.whatsappPhone = dto.whatsappPhone;
+      await this.applyGlobalWhatsappVerification(participant, true);
+    }
     participant.pendingClaimUserId = null;
     participant.pendingClaimTokenHash = null;
     participant.pendingClaimEmail = null;
@@ -1010,22 +1024,22 @@ export class SecretSantaService {
     }
 
     const guestToken = randomBytes(24).toString('base64url');
-    const created = await this.participants.save(
-      this.participants.create({
-        groupId: group.id,
-        userId: null,
-        displayName: dto.displayName,
-        nickname: dto.nickname ?? null,
-        contactEmail: dto.email ?? null,
-        whatsappPhone: dto.whatsappPhone ?? null,
-        claimStatus: 'claimed',
-        accessTokenHash: sha256(guestToken),
-        // Mantém o token cifrado para o organizador poder reenviar no WhatsApp se a pessoa perder a aba
-        accessTokenEncrypted: this.encryption.encrypt(guestToken),
-        giftPreferences: null,
-        giftInfoCompleted: false,
-      }),
-    );
+    const draft = this.participants.create({
+      groupId: group.id,
+      userId: null,
+      displayName: dto.displayName,
+      nickname: dto.nickname ?? null,
+      contactEmail: dto.email ?? null,
+      whatsappPhone: dto.whatsappPhone ?? null,
+      claimStatus: 'claimed',
+      accessTokenHash: sha256(guestToken),
+      // Mantém o token cifrado para o organizador poder reenviar no WhatsApp se a pessoa perder a aba
+      accessTokenEncrypted: this.encryption.encrypt(guestToken),
+      giftPreferences: null,
+      giftInfoCompleted: false,
+    });
+    await this.applyGlobalWhatsappVerification(draft, false);
+    const created = await this.participants.save(draft);
 
     return {
       participantId: created.id,
@@ -1174,7 +1188,12 @@ export class SecretSantaService {
     const group = await this.findGroupOrThrow(participant.groupId);
 
     participant.contactEmail = dto.email;
-    if (dto.whatsappPhone !== undefined) participant.whatsappPhone = dto.whatsappPhone;
+    if (dto.whatsappPhone !== undefined && dto.whatsappPhone !== participant.whatsappPhone) {
+      participant.whatsappPhone = dto.whatsappPhone;
+      await this.applyGlobalWhatsappVerification(participant, true);
+    } else if (participant.whatsappPhone && !participant.whatsappOptInAt) {
+      await this.applyGlobalWhatsappVerification(participant, false);
+    }
     await this.participants.save(participant);
 
     const existingUser = await this.users.findByEmail(dto.email);
@@ -1265,12 +1284,18 @@ export class SecretSantaService {
     whatsappPhone?: string | null,
   ): Promise<WhatsappOptInDto> {
     let changed = false;
+    let phoneChanged = false;
     if (whatsappPhone !== undefined && whatsappPhone !== participant.whatsappPhone) {
       participant.whatsappPhone = whatsappPhone;
       changed = true;
+      phoneChanged = true;
     }
     if (!participant.whatsappOptInCode) {
       participant.whatsappOptInCode = this.waha.generateOptInCode();
+      changed = true;
+    }
+    const autoVerified = await this.applyGlobalWhatsappVerification(participant, phoneChanged);
+    if (autoVerified || phoneChanged) {
       changed = true;
     }
     if (changed) {
@@ -1291,8 +1316,13 @@ export class SecretSantaService {
   }
 
   /**
-   * Recebe eventos do WAHA (`message` / `message.any`). Quando um participante envia o código
-   * `PAPEL-XXXXXX` para o bot, confirma o opt-in e responde com o link pessoal do sorteio.
+   * Recebe eventos do WAHA (`message` / `message.any`).
+   *
+   * - Qualquer pessoa que manda mensagem ao bot tem seu número salvo globalmente como verificado
+   *   (`secret_santa_whatsapp_contacts`), evitando que precise mandar de novo em outros sorteios
+   *   ou ao cadastrar filhos/familiares com o mesmo celular.
+   * - Ativa automaticamente tanto o participante identificado pelo código (se veio) quanto TODOS
+   *   os participantes que tiverem o mesmo telefone normalizado (resolvendo +55 e 9º dígito).
    */
   async handleWahaWebhook(
     body: Record<string, unknown>,
@@ -1317,31 +1347,113 @@ export class SecretSantaService {
     }
 
     const code = this.waha.extractOptInCode(text);
-    if (!code) {
-      return { matched: false, participantId: null };
+    const codeMatch = code
+      ? await this.participants.findOne({ where: { whatsappOptInCode: code } })
+      : null;
+
+    // Descobre o telefone real do remetente (payload @c.us / SenderAlt -> endpoint /lids do WAHA -> telefone do código)
+    let senderPhone = extractSenderPhoneFromWahaPayload(payload);
+    if (!senderPhone && from.toLowerCase().endsWith('@lid')) {
+      const resolved = await this.waha.resolvePhoneFromLid(from);
+      senderPhone = extractDigitsPhone(resolved);
+    }
+    if (!senderPhone && codeMatch?.whatsappPhone) {
+      senderPhone = extractDigitsPhone(codeMatch.whatsappPhone);
     }
 
-    const participant = await this.participants.findOne({ where: { whatsappOptInCode: code } });
-    if (!participant) {
-      return { matched: false, participantId: null };
+    const phoneKey = canonicalPhoneKey(senderPhone);
+    const now = new Date();
+    let isNewGlobalContact = false;
+
+    if (phoneKey) {
+      const existing = await this.whatsappContacts.findOne({ where: { phoneKey } });
+      if (existing) {
+        existing.chatId = from;
+        existing.rawPhone = senderPhone ?? existing.rawPhone;
+        existing.verifiedAt = now;
+        await this.whatsappContacts.save(existing);
+      } else {
+        isNewGlobalContact = true;
+        await this.whatsappContacts.save(
+          this.whatsappContacts.create({
+            phoneKey,
+            rawPhone: senderPhone,
+            chatId: from,
+            verifiedAt: now,
+          }),
+        );
+      }
     }
 
-    const group = await this.findGroupOrThrow(participant.groupId);
-    participant.whatsappChatId = from;
-    participant.whatsappOptInAt = new Date();
-    if (!participant.whatsappPhone && from.endsWith('@c.us')) {
-      participant.whatsappPhone = from.replace(/@.*/, '');
+    // Reúne todos os participantes que devem ser ativados (por código e/ou pelo mesmo telefone)
+    const toActivate = new Map<string, SecretSantaParticipant>();
+    if (codeMatch) {
+      toActivate.set(codeMatch.id, codeMatch);
     }
-    await this.participants.save(participant);
+    if (phoneKey) {
+      const withPhone = await this.participants
+        .createQueryBuilder('p')
+        .where('p.whatsappPhone IS NOT NULL')
+        .getMany();
+      for (const candidate of withPhone) {
+        if (canonicalPhoneKey(candidate.whatsappPhone) === phoneKey) {
+          toActivate.set(candidate.id, candidate);
+        }
+      }
+    }
 
-    const accessUrl = this.participantAccessUrl(group, participant);
-    const reply =
-      `✅ Pronto, ${participant.displayName}! Você ativou os avisos do Papelzin para "${group.name}".\n\n` +
-      `Quando o sorteio sair ou chegar alguma pergunta anônima, eu te aviso por aqui! 🎁\n\n` +
-      `Seu acesso: ${accessUrl}`;
-    await this.waha.sendText(from, reply);
+    const matchedList = [...toActivate.values()];
+    const newlyActivated: SecretSantaParticipant[] = [];
+    for (const p of matchedList) {
+      const wasActive = Boolean(p.whatsappOptInAt && p.whatsappChatId === from);
+      p.whatsappChatId = from;
+      if (!p.whatsappOptInAt) p.whatsappOptInAt = now;
+      if (!p.whatsappPhone && senderPhone) p.whatsappPhone = senderPhone;
+      if (!wasActive || (codeMatch && p.id === codeMatch.id)) {
+        newlyActivated.push(p);
+      }
+    }
 
-    return { matched: true, participantId: participant.id };
+    if (matchedList.length > 0) {
+      await this.participants.save(matchedList);
+    }
+
+    // Só responde no WhatsApp se ativou alguém novo, veio código explícito ou é 1º contato global
+    if (newlyActivated.length === 1) {
+      const p = newlyActivated[0];
+      const group = await this.findGroupOrThrow(p.groupId);
+      const accessUrl = this.participantAccessUrl(group, p);
+      const reply =
+        `✅ Pronto, ${p.displayName}! Avisos do Papelzin ativados para "${group.name}".\n\n` +
+        `Seu número já fica salvo: se usar este mesmo celular em outro participante ou sorteio, ativa automaticamente! 🎁\n\n` +
+        `Seu acesso: ${accessUrl}`;
+      await this.waha.sendText(from, reply);
+      return { matched: true, participantId: p.id };
+    }
+
+    if (newlyActivated.length > 1) {
+      const lines: string[] = [];
+      for (const p of newlyActivated) {
+        const group = await this.findGroupOrThrow(p.groupId);
+        lines.push(`• *${p.displayName}* (${group.name}): ${this.participantAccessUrl(group, p)}`);
+      }
+      const reply =
+        `✅ Pronto! Ativei os avisos do Papelzin no seu WhatsApp para ${newlyActivated.length} participações:\n\n` +
+        `${lines.join('\n')}\n\n` +
+        `Este número já fica verificado para seus próximos sorteios! 🎁`;
+      await this.waha.sendText(from, reply);
+      return { matched: true, participantId: newlyActivated[0].id };
+    }
+
+    if (isNewGlobalContact) {
+      const reply =
+        `✅ Número verificado no Papelzin!\n\n` +
+        `Agora é só informar este celular no site do sorteio que seus avisos no WhatsApp já ficam ativos automaticamente. 🎁`;
+      await this.waha.sendText(from, reply);
+      return { matched: true, participantId: null };
+    }
+
+    return { matched: false, participantId: null };
   }
 
   /**
@@ -1387,6 +1499,38 @@ export class SecretSantaService {
 
   // ==================== HELPERS INTERNOS ====================
 
+  /**
+   * Confere se o `whatsappPhone` do participante já pertence a um número verificado globalmente.
+   * Se sim, ativa o WhatsApp na hora sem pedir nova mensagem ao bot. Se o telefone foi alterado
+   * para um número ainda não verificado, limpa o opt-in antigo para evitar envio ao número errado.
+   */
+  private async applyGlobalWhatsappVerification(
+    participant: SecretSantaParticipant,
+    phoneChanged: boolean,
+  ): Promise<boolean> {
+    const key = canonicalPhoneKey(participant.whatsappPhone);
+    if (!key) {
+      if (phoneChanged) {
+        participant.whatsappChatId = null;
+        participant.whatsappOptInAt = null;
+      }
+      return false;
+    }
+
+    const contact = await this.whatsappContacts.findOne({ where: { phoneKey: key } });
+    if (contact) {
+      participant.whatsappChatId = contact.chatId;
+      participant.whatsappOptInAt = participant.whatsappOptInAt ?? new Date();
+      return true;
+    }
+
+    if (phoneChanged) {
+      participant.whatsappChatId = null;
+      participant.whatsappOptInAt = null;
+    }
+    return false;
+  }
+
   private async applyPreferences(
     group: SecretSantaGroup,
     participant: SecretSantaParticipant,
@@ -1394,7 +1538,10 @@ export class SecretSantaService {
   ): Promise<MyParticipantDto> {
     if (dto.displayName !== undefined) participant.displayName = dto.displayName;
     if (dto.nickname !== undefined) participant.nickname = dto.nickname;
-    if (dto.whatsappPhone !== undefined) participant.whatsappPhone = dto.whatsappPhone;
+    if (dto.whatsappPhone !== undefined && dto.whatsappPhone !== participant.whatsappPhone) {
+      participant.whatsappPhone = dto.whatsappPhone;
+      await this.applyGlobalWhatsappVerification(participant, true);
+    }
     participant.giftPreferences = this.mergePreferences(
       participant.giftPreferences,
       dto.giftPreferences,

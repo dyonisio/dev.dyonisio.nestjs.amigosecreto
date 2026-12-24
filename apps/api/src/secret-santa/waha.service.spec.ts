@@ -77,6 +77,31 @@ describe('WahaService', () => {
     expect(await waha.sendText('5515@c.us', 'Erro rede')).toBe(false);
   });
 
+  it('resolvePhoneFromLid consulta /api/{session}/lids/{lid} quando ativo e trata falhas', async () => {
+    const disabled = makeService();
+    expect(await disabled.resolvePhoneFromLid('123@lid')).toBeNull();
+
+    const waha = makeService({
+      'waha.apiUrl': 'https://waha.example.com',
+      'waha.apiKey': 'k1',
+      'waha.session': 'default',
+    });
+    expect(await waha.resolvePhoneFromLid('5515999@c.us')).toBeNull();
+
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ pn: '5515997983946@c.us' }),
+      } as Response)
+      .mockResolvedValueOnce({ ok: false, status: 404 } as Response)
+      .mockRejectedValueOnce(new Error('timeout'));
+
+    expect(await waha.resolvePhoneFromLid('55075@lid')).toBe('5515997983946@c.us');
+    expect(await waha.resolvePhoneFromLid('55075@lid')).toBeNull();
+    expect(await waha.resolvePhoneFromLid('55075@lid')).toBeNull();
+  });
+
   it('sendBatch envia mensagem única na hora e enfileira lote no SQS quando configurado', async () => {
     const disabled = makeService();
     expect(await disabled.sendBatch([])).toEqual({ sent: 0, queued: 0, failed: 0 });

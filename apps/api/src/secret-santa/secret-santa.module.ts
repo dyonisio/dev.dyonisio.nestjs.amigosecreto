@@ -8,6 +8,7 @@ import { SecretSantaExclusion } from './entities/secret-santa-exclusion.entity';
 import { SecretSantaGroup } from './entities/secret-santa-group.entity';
 import { SecretSantaParticipant } from './entities/secret-santa-participant.entity';
 import { SecretSantaQuestion } from './entities/secret-santa-question.entity';
+import { SecretSantaWhatsappContact } from './entities/secret-santa-whatsapp-contact.entity';
 import { SecretSantaPublicController } from './secret-santa-public.controller';
 import { SecretSantaController } from './secret-santa.controller';
 import { SecretSantaService } from './secret-santa.service';
@@ -20,6 +21,7 @@ import { WahaService } from './waha.service';
       SecretSantaParticipant,
       SecretSantaExclusion,
       SecretSantaQuestion,
+      SecretSantaWhatsappContact,
     ]),
     TwoFactorModule,
     SessionsModule,

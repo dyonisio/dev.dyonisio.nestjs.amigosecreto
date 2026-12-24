@@ -55,6 +55,7 @@ describe('Migrations (Postgres)', () => {
       'secret_santa_groups',
       'secret_santa_participants',
       'secret_santa_questions',
+      'secret_santa_whatsapp_contacts',
       'sessions',
       'subscriptions',
       'user_identities',

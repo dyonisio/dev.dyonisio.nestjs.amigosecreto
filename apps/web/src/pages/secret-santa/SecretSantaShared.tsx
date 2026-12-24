@@ -832,52 +832,67 @@ export function AnonymousQuestionsPanel({
 }
 
 /**
- * Cartão de ativação (double opt-in) do WhatsApp: o participante envia uma mensagem com o código
- * único `PAPEL-XXXXXX` para o bot do Papelzin para confirmar o recebimento sem risco de spam/banimento.
+ * Cartão enxuto de ativação do WhatsApp:
+ * - Se o número já foi verificado antes (verificação global), ativa na hora sem abrir o WhatsApp.
+ * - Caso contrário, abre o WhatsApp direto com a mensagem pronta ao bot (sem mostrar código na tela).
+ * - Quando já ativo, vira uma barrinha discreta (ou some com `hideWhenActive`).
  */
 export function WhatsappOptInCard({
   botEnabled,
   participant,
   onRequestOptIn,
   onRefresh,
+  hideWhenActive = false,
 }: {
   botEnabled: boolean;
   participant: MyParticipant;
   onRequestOptIn: (whatsappPhone?: string | null) => Promise<WhatsappOptIn>;
   onRefresh: () => void;
+  hideWhenActive?: boolean;
 }) {
   const { m } = useI18n();
   const action = useAction();
   const [phone, setPhone] = useState(participant.whatsappPhone ?? '');
+  const [editingPhone, setEditingPhone] = useState(!participant.whatsappPhone);
   const [optIn, setOptIn] = useState<WhatsappOptIn | null>(null);
-  const [copiedMsg, setCopiedMsg] = useState(false);
+  const [autoVerified, setAutoVerified] = useState(false);
 
   useEffect(() => {
     setPhone(participant.whatsappPhone ?? '');
+    if (participant.whatsappPhone) {
+      setEditingPhone(false);
+    }
   }, [participant.whatsappPhone]);
 
   if (!botEnabled && !participant.whatsappOptedIn) return null;
 
   if (participant.whatsappOptedIn) {
+    if (hideWhenActive) return null;
     return (
-      <section className="card ss-wa-card is-active">
-        <div className="card-head">
-          <div>
-            <h2>{m.secretSanta.guest.whatsappActiveTitle}</h2>
-            <p className="muted">{m.secretSanta.guest.whatsappActiveText}</p>
-          </div>
+      <div className="ss-status-strip is-active">
+        <span className="ss-status-strip-main">
           <Badge tone="success">✓ {m.secretSanta.manage.whatsappActiveBadge}</Badge>
-        </div>
-      </section>
+          {participant.whatsappPhone && <span className="muted">{participant.whatsappPhone}</span>}
+        </span>
+      </div>
     );
   }
 
   const handleStart = (e: FormEvent) => {
     e.preventDefault();
-    setCopiedMsg(false);
+    setAutoVerified(false);
     void action.run(async () => {
       const res = await onRequestOptIn(phone.trim() || null);
+      if (res.optedIn) {
+        setAutoVerified(true);
+        setOptIn(null);
+        onRefresh();
+        return;
+      }
       setOptIn(res);
+      if (res.whatsappUrl) {
+        window.open(res.whatsappUrl, '_blank', 'noopener,noreferrer');
+      }
     });
   };
 
@@ -891,51 +906,41 @@ export function WhatsappOptInCard({
         <Badge tone="warning">{m.secretSanta.manage.whatsappPendingBadge}</Badge>
       </div>
 
+      {autoVerified && <SuccessAlert>{m.secretSanta.guest.whatsappAutoVerified}</SuccessAlert>}
+
       {!optIn ? (
         <form className="ss-inline-form" onSubmit={handleStart} noValidate>
-          <input
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder={m.secretSanta.fields.whatsappPhonePlaceholder}
-            aria-label={m.secretSanta.fields.whatsappPhone}
-          />
+          {editingPhone ? (
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder={m.secretSanta.fields.whatsappPhonePlaceholder}
+              aria-label={m.secretSanta.fields.whatsappPhone}
+            />
+          ) : (
+            <div className="ss-saved-phone-pill">
+              <span>{phone}</span>
+              <button type="button" className="ghost" onClick={() => setEditingPhone(true)}>
+                {m.secretSanta.guest.whatsappEditPhone}
+              </button>
+            </div>
+          )}
           <button type="submit" className="primary" disabled={action.busy}>
             <Icon name="share" /> {m.secretSanta.guest.whatsappOptInButton}
           </button>
         </form>
       ) : (
-        <>
-          <div className="ss-wa-code-box">
-            <span>{m.secretSanta.guest.whatsappCodeLabel}</span>
-            <span className="ss-wa-code">{optIn.code}</span>
-          </div>
-          <div className="panel-actions start" style={{ flexWrap: 'wrap' }}>
-            {optIn.whatsappUrl && (
-              <a
-                className="button primary"
-                href={optIn.whatsappUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <Icon name="share" /> {m.secretSanta.guest.whatsappOpenBotButton}
-              </a>
-            )}
-            <button
-              type="button"
-              className="ghost"
-              onClick={() =>
-                void copyToClipboard(optIn.messageText).then((ok) => ok && setCopiedMsg(true))
-              }
-            >
-              <Icon name="copy" />{' '}
-              {copiedMsg ? m.security.copied : m.secretSanta.guest.whatsappCopyMsg}
-            </button>
-            <button type="button" onClick={onRefresh}>
-              {m.secretSanta.guest.whatsappCheckButton}
-            </button>
-          </div>
-        </>
+        <div className="panel-actions start" style={{ flexWrap: 'wrap' }}>
+          {optIn.whatsappUrl && (
+            <a className="button primary" href={optIn.whatsappUrl} target="_blank" rel="noreferrer">
+              <Icon name="share" /> {m.secretSanta.guest.whatsappOpenBotButton}
+            </a>
+          )}
+          <button type="button" onClick={onRefresh}>
+            {m.secretSanta.guest.whatsappCheckButton}
+          </button>
+        </div>
       )}
 
       <FormError error={action.error} />
