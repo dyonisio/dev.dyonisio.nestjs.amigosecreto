@@ -331,7 +331,7 @@ export function GiftPreferencesForm({
     });
   };
 
-  const summaryItems = [
+  const summaryBadges = [
     prefs.shoeSize
       ? { label: m.secretSanta.fields.shoeSize, value: prefs.shoeSize, main: true }
       : null,
@@ -345,9 +345,12 @@ export function GiftPreferencesForm({
     prefs.clothingSize
       ? { label: m.secretSanta.fields.clothingSize, value: prefs.clothingSize }
       : null,
+  ].filter((x): x is { label: string; value: string; main?: boolean } => x !== null);
+
+  const summaryNotes = [
     prefs.wishlist ? { label: m.secretSanta.fields.wishlist, value: prefs.wishlist } : null,
     prefs.notes ? { label: m.secretSanta.fields.notes, value: prefs.notes } : null,
-  ].filter((x): x is { label: string; value: string; main?: boolean } => x !== null);
+  ].filter((x): x is { label: string; value: string } => x !== null);
 
   return (
     <section className="card">
@@ -384,7 +387,7 @@ export function GiftPreferencesForm({
               {displayName}
               {nickname ? ` (${nickname})` : ''}
             </Badge>
-            {summaryItems.map((item) =>
+            {summaryBadges.map((item) =>
               item.main ? (
                 <span key={item.label} className="ss-size-highlight">
                   {item.value}
@@ -396,6 +399,11 @@ export function GiftPreferencesForm({
               ),
             )}
           </div>
+          {summaryNotes.map((item) => (
+            <p key={item.label} className="ss-prefs-note">
+              <strong>{item.label}:</strong> {item.value}
+            </p>
+          ))}
         </div>
       ) : (
         <form onSubmit={submit} noValidate>

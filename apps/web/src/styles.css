@@ -2846,6 +2846,40 @@ a.plain:hover .row-title {
   font-size: 14px;
 }
 
+.ss-prefs-summary {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ss-prefs-summary .ss-badges {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ss-prefs-summary .badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  height: auto;
+  padding: 4px 10px;
+  border-radius: 14px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.ss-prefs-note {
+  margin: 0;
+  padding: 10px 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-input);
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 640px) {
   .ss-public-card {
     padding: 18px;
