@@ -32,11 +32,13 @@ export function InvitePage() {
 
   const [claiming, setClaiming] = useState<UnclaimedParticipant | null>(null);
   const [guestEmail, setGuestEmail] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
 
   // Auto-inscrição
   const [joinName, setJoinName] = useState(user?.name ?? '');
   const [joinNickname, setJoinNickname] = useState('');
   const [joinEmail, setJoinEmail] = useState('');
+  const [joinPhone, setJoinPhone] = useState('');
 
   const group = q.data;
   const savedGuest = group ? loadGuestAccess(group.id) : null;
@@ -61,7 +63,11 @@ export function InvitePage() {
         '/api/v1/secret-santa/invite/{code}/guest-claim/{pid}',
         {
           params: { path: { code, pid: claiming.id } },
-          body: { note: null, email: guestEmail.trim() || null },
+          body: {
+            note: null,
+            email: guestEmail.trim() || null,
+            whatsappPhone: guestPhone.trim() || null,
+          },
         },
       );
       if (error || !data || !data.guestToken) throw error;
@@ -97,6 +103,7 @@ export function InvitePage() {
             displayName: joinName.trim(),
             nickname: joinNickname.trim() || null,
             email: joinEmail.trim() || null,
+            whatsappPhone: joinPhone.trim() || null,
           },
         });
         if (error || !data || !data.guestToken) throw error;
@@ -182,6 +189,7 @@ export function InvitePage() {
                         onClick={() => {
                           action.setError(null);
                           setGuestEmail('');
+                          setGuestPhone('');
                           setClaiming(p);
                         }}
                       >
@@ -243,12 +251,21 @@ export function InvitePage() {
                       onChange={(e) => setJoinNickname(e.target.value)}
                     />
                     {!user && (
-                      <Field
-                        label={m.secretSanta.invite.claimEmailLabel}
-                        type="email"
-                        value={joinEmail}
-                        onChange={(e) => setJoinEmail(e.target.value)}
-                      />
+                      <>
+                        <Field
+                          label={m.secretSanta.invite.claimEmailLabel}
+                          type="email"
+                          value={joinEmail}
+                          onChange={(e) => setJoinEmail(e.target.value)}
+                        />
+                        <Field
+                          label={m.secretSanta.fields.whatsappPhone}
+                          type="tel"
+                          placeholder={m.secretSanta.fields.whatsappPhonePlaceholder}
+                          value={joinPhone}
+                          onChange={(e) => setJoinPhone(e.target.value)}
+                        />
+                      </>
                     )}
                   </div>
                   <FormError error={action.error} />
@@ -284,12 +301,21 @@ export function InvitePage() {
               {m.secretSanta.invite.claimInstantHint}
             </p>
             {!user && (
-              <Field
-                label={m.secretSanta.invite.claimEmailLabel}
-                type="email"
-                value={guestEmail}
-                onChange={(e) => setGuestEmail(e.target.value)}
-              />
+              <>
+                <Field
+                  label={m.secretSanta.invite.claimEmailLabel}
+                  type="email"
+                  value={guestEmail}
+                  onChange={(e) => setGuestEmail(e.target.value)}
+                />
+                <Field
+                  label={m.secretSanta.fields.whatsappPhone}
+                  type="tel"
+                  placeholder={m.secretSanta.fields.whatsappPhonePlaceholder}
+                  value={guestPhone}
+                  onChange={(e) => setGuestPhone(e.target.value)}
+                />
+              </>
             )}
             <FormError error={action.error} />
 

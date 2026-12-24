@@ -8060,6 +8060,202 @@
         ]
       }
     },
+    "/api/v1/secret-santa/groups/{id}/whatsapp/opt-in": {
+      "post": {
+        "operationId": "SecretSantaController_requestMyWhatsappOptIn_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestWhatsappOptInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappOptInDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Generate a WhatsApp opt-in code and wa.me link for the current signed-in participant",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/groups/{id}/whatsapp/notify": {
+      "post": {
+        "operationId": "SecretSantaController_notifyOptedInWhatsapp_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotifyWhatsappGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappNotifyResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "WhatsApp bot disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a WhatsApp bot notification to all opted-in participants in this group (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
     "/api/v1/secret-santa/invite/{code}/claim/{pid}": {
       "post": {
         "operationId": "SecretSantaController_claimAsUser_v1",
@@ -9403,6 +9599,162 @@
           }
         },
         "summary": "Save email for notifications and send an account-linking email",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/guest/{token}/whatsapp/opt-in": {
+      "post": {
+        "operationId": "SecretSantaPublicController_requestGuestWhatsappOptIn_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-guest-pin-token",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestWhatsappOptInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappOptInDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PIN required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts — see the Retry-After header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Generate a WhatsApp opt-in code and wa.me link for this guest participant",
+        "tags": [
+          "Secret Santa (Public & Guest)"
+        ]
+      }
+    },
+    "/api/v1/secret-santa/whatsapp/webhook": {
+      "post": {
+        "operationId": "SecretSantaPublicController_handleWahaWebhook_v1",
+        "parameters": [
+          {
+            "name": "secret",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-waha-webhook-secret",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WahaWebhookAckDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid webhook secret",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Receive incoming WAHA message webhooks to confirm participant WhatsApp opt-in codes",
         "tags": [
           "Secret Santa (Public & Guest)"
         ]
@@ -11893,6 +12245,20 @@
             "nullable": true,
             "description": "Visible only to group organizer"
           },
+          "whatsappPhone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Visible only to group organizer"
+          },
+          "whatsappOptedIn": {
+            "type": "boolean",
+            "description": "True when this participant confirmed WhatsApp notifications via the bot"
+          },
+          "whatsappOptInAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "pendingClaimNote": {
             "type": "string",
             "nullable": true,
@@ -11930,6 +12296,9 @@
           "revealed",
           "isMe",
           "contactEmail",
+          "whatsappPhone",
+          "whatsappOptedIn",
+          "whatsappOptInAt",
           "pendingClaimNote",
           "pendingClaimEmail",
           "giftPreferences",
@@ -12052,6 +12421,22 @@
             "type": "string",
             "nullable": true
           },
+          "whatsappPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "whatsappOptedIn": {
+            "type": "boolean"
+          },
+          "whatsappOptInAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "whatsappOptInCode": {
+            "type": "string",
+            "nullable": true
+          },
           "claimStatus": {
             "type": "string",
             "enum": [
@@ -12099,6 +12484,10 @@
           "displayName",
           "nickname",
           "contactEmail",
+          "whatsappPhone",
+          "whatsappOptedIn",
+          "whatsappOptInAt",
+          "whatsappOptInCode",
           "claimStatus",
           "hasAccount",
           "hasPin",
@@ -12263,6 +12652,14 @@
               }
             ]
           },
+          "whatsappBotEnabled": {
+            "type": "boolean",
+            "description": "True when the WAHA WhatsApp bot is configured and available"
+          },
+          "whatsappBotPhone": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -12291,6 +12688,8 @@
           "familyGroups",
           "myParticipant",
           "drawAudit",
+          "whatsappBotEnabled",
+          "whatsappBotPhone",
           "createdAt"
         ]
       },
@@ -12425,6 +12824,12 @@
             "example": "carlos@example.com",
             "nullable": true
           },
+          "whatsappPhone": {
+            "type": "string",
+            "example": "(15) 99999-9999",
+            "maxLength": 32,
+            "nullable": true
+          },
           "giftPreferences": {
             "$ref": "#/components/schemas/GiftPreferencesDto"
           }
@@ -12462,6 +12867,12 @@
           },
           "contactEmail": {
             "type": "string",
+            "nullable": true
+          },
+          "whatsappPhone": {
+            "type": "string",
+            "example": "(15) 99999-9999",
+            "maxLength": 32,
             "nullable": true
           },
           "giftPreferences": {
@@ -12568,6 +12979,12 @@
             "maxLength": 60,
             "nullable": true
           },
+          "whatsappPhone": {
+            "type": "string",
+            "example": "(15) 99999-9999",
+            "maxLength": 32,
+            "nullable": true
+          },
           "giftPreferences": {
             "$ref": "#/components/schemas/GiftPreferencesDto"
           }
@@ -12671,6 +13088,87 @@
         },
         "required": [
           "answer"
+        ]
+      },
+      "RequestWhatsappOptInDto": {
+        "type": "object",
+        "properties": {
+          "whatsappPhone": {
+            "type": "string",
+            "example": "(15) 99999-9999",
+            "maxLength": 32,
+            "nullable": true
+          }
+        }
+      },
+      "WhatsappOptInDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "optedIn": {
+            "type": "boolean"
+          },
+          "optedInAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "whatsappPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "code": {
+            "type": "string"
+          },
+          "botPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "whatsappUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "messageText": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "optedIn",
+          "optedInAt",
+          "whatsappPhone",
+          "code",
+          "botPhone",
+          "whatsappUrl",
+          "messageText"
+        ]
+      },
+      "NotifyWhatsappGroupDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Pessoal, preencham o número da Havaiana até sexta!",
+            "maxLength": 400,
+            "nullable": true
+          }
+        }
+      },
+      "WhatsappNotifyResultDto": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "number"
+          },
+          "skipped": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "sent",
+          "skipped"
         ]
       },
       "ClaimParticipantDto": {
@@ -12850,6 +13348,12 @@
             "example": "carlos@example.com",
             "nullable": true,
             "description": "Optional email to receive notifications"
+          },
+          "whatsappPhone": {
+            "type": "string",
+            "example": "(15) 99999-9999",
+            "maxLength": 32,
+            "nullable": true
           }
         }
       },
@@ -12869,6 +13373,12 @@
           "email": {
             "type": "string",
             "example": "bia@example.com",
+            "nullable": true
+          },
+          "whatsappPhone": {
+            "type": "string",
+            "example": "(15) 99999-9999",
+            "maxLength": 32,
             "nullable": true
           }
         },
@@ -12931,6 +13441,13 @@
           },
           "participantCount": {
             "type": "number"
+          },
+          "whatsappBotEnabled": {
+            "type": "boolean"
+          },
+          "whatsappBotPhone": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -12944,7 +13461,9 @@
           "budgetMinCents",
           "budgetMaxCents",
           "giftFields",
-          "participantCount"
+          "participantCount",
+          "whatsappBotEnabled",
+          "whatsappBotPhone"
         ]
       },
       "GuestPortalDto": {
@@ -13022,6 +13541,12 @@
             "type": "string",
             "example": "carlos@example.com"
           },
+          "whatsappPhone": {
+            "type": "string",
+            "example": "(15) 99999-9999",
+            "maxLength": 32,
+            "nullable": true
+          },
           "sendEmail": {
             "type": "boolean",
             "default": true,
@@ -13050,6 +13575,22 @@
           "email",
           "emailSent",
           "accountExists"
+        ]
+      },
+      "WahaWebhookAckDto": {
+        "type": "object",
+        "properties": {
+          "matched": {
+            "type": "boolean"
+          },
+          "participantId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "matched",
+          "participantId"
         ]
       }
     }

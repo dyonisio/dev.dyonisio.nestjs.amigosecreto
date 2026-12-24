@@ -33,6 +33,8 @@ import {
   GuestJoinGroupDto,
   GuestLinkEmailDto,
   JoinGroupDto,
+  NotifyWhatsappGroupDto,
+  RequestWhatsappOptInDto,
   SaveFamilyGroupDto,
   UpdateGiftStatusDto,
   UpdateGroupDto,
@@ -54,6 +56,9 @@ import {
   PublicInviteGroupDto,
   QuestionsListDto,
   SecretSantaQuestionDto,
+  WahaWebhookAckDto,
+  WhatsappNotifyResultDto,
+  WhatsappOptInDto,
 } from './dto/secret-santa-response.dto';
 import { SecretSantaExclusion } from './entities/secret-santa-exclusion.entity';
 import { SecretSantaGroup } from './entities/secret-santa-group.entity';
@@ -65,6 +70,7 @@ import {
   GiftPreferences,
   isGiftInfoComplete,
 } from './secret-santa.types';
+import { WahaService } from './waha.service';
 
 interface GuestPinPayload {
   sub: string;
@@ -91,6 +97,7 @@ export class SecretSantaService {
     private readonly encryption: EncryptionService,
     private readonly jwt: JwtService,
     private readonly mail: MailService,
+    private readonly waha: WahaService,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
   ) {}
@@ -226,6 +233,8 @@ export class SecretSantaService {
         : [],
       myParticipant: mine ? MyParticipantDto.from(mine, assignedTo) : null,
       drawAudit,
+      whatsappBotEnabled: this.waha.isEnabled() && Boolean(this.waha.botPhone),
+      whatsappBotPhone: this.waha.botPhone,
       createdAt: group.createdAt,
     };
   }
@@ -328,6 +337,7 @@ export class SecretSantaService {
         displayName: p.displayName,
         nickname: p.nickname,
         contactEmail: isOrganizerSelf ? user.email : p.contactEmail,
+        whatsappPhone: p.whatsappPhone,
         claimStatus: isOrganizerSelf ? 'claimed' : 'unclaimed',
         accessTokenHash: rawToken ? sha256(rawToken) : null,
         accessTokenEncrypted: rawToken ? this.encryption.encrypt(rawToken) : null,
@@ -408,6 +418,7 @@ export class SecretSantaService {
           displayName: item.displayName,
           nickname: item.nickname ?? null,
           contactEmail: item.contactEmail ?? null,
+          whatsappPhone: item.whatsappPhone ?? null,
           claimStatus: 'unclaimed',
           accessTokenHash: sha256(rawToken),
           accessTokenEncrypted: this.encryption.encrypt(rawToken),
@@ -435,6 +446,7 @@ export class SecretSantaService {
     if (dto.displayName !== undefined) participant.displayName = dto.displayName;
     if (dto.nickname !== undefined) participant.nickname = dto.nickname;
     if (dto.contactEmail !== undefined) participant.contactEmail = dto.contactEmail;
+    if (dto.whatsappPhone !== undefined) participant.whatsappPhone = dto.whatsappPhone;
     if (dto.giftPreferences !== undefined) {
       participant.giftPreferences = this.mergePreferences(
         participant.giftPreferences,
@@ -560,6 +572,9 @@ export class SecretSantaService {
     participant.pendingClaimNote = null;
     participant.accessTokenHash = sha256(freshToken);
     participant.accessTokenEncrypted = this.encryption.encrypt(freshToken);
+    participant.whatsappChatId = null;
+    participant.whatsappOptInCode = null;
+    participant.whatsappOptInAt = null;
 
     const saved = await this.participants.save(participant);
     return ParticipantSummaryDto.from(saved, { isOwner: true, currentUserId: userId });
@@ -933,6 +948,7 @@ export class SecretSantaService {
     participant.accessTokenHash = sha256(guestToken);
     participant.accessTokenEncrypted = this.encryption.encrypt(guestToken);
     if (dto.email) participant.contactEmail = dto.email;
+    if (dto.whatsappPhone) participant.whatsappPhone = dto.whatsappPhone;
     participant.pendingClaimUserId = null;
     participant.pendingClaimTokenHash = null;
     participant.pendingClaimEmail = null;
@@ -1001,6 +1017,7 @@ export class SecretSantaService {
         displayName: dto.displayName,
         nickname: dto.nickname ?? null,
         contactEmail: dto.email ?? null,
+        whatsappPhone: dto.whatsappPhone ?? null,
         claimStatus: 'claimed',
         accessTokenHash: sha256(guestToken),
         // Mantém o token cifrado para o organizador poder reenviar no WhatsApp se a pessoa perder a aba
@@ -1037,6 +1054,8 @@ export class SecretSantaService {
       budgetMaxCents: group.budgetMaxCents,
       giftFields: group.giftFields,
       participantCount,
+      whatsappBotEnabled: this.waha.isEnabled() && Boolean(this.waha.botPhone),
+      whatsappBotPhone: this.waha.botPhone,
     };
 
     // Primeiro acesso via link individual marca o participante como confirmado ("claimed")
@@ -1155,6 +1174,7 @@ export class SecretSantaService {
     const group = await this.findGroupOrThrow(participant.groupId);
 
     participant.contactEmail = dto.email;
+    if (dto.whatsappPhone !== undefined) participant.whatsappPhone = dto.whatsappPhone;
     await this.participants.save(participant);
 
     const existingUser = await this.users.findByEmail(dto.email);
@@ -1217,6 +1237,151 @@ export class SecretSantaService {
     return this.getGroupDetail(participant.groupId, user.id);
   }
 
+  // ==================== WHATSAPP OPT-IN & WEBHOOK (WAHA) ====================
+
+  async requestMyWhatsappOptIn(
+    groupId: string,
+    userId: string,
+    dto: RequestWhatsappOptInDto,
+  ): Promise<WhatsappOptInDto> {
+    const group = await this.findGroupOrThrow(groupId);
+    const participant = await this.requireMyParticipant(groupId, userId);
+    return this.prepareWhatsappOptIn(group, participant, dto.whatsappPhone);
+  }
+
+  async requestGuestWhatsappOptIn(
+    token: string,
+    dto: RequestWhatsappOptInDto,
+    pinSessionToken?: string,
+  ): Promise<WhatsappOptInDto> {
+    const participant = await this.requireUnlockedGuest(token, pinSessionToken);
+    const group = await this.findGroupOrThrow(participant.groupId);
+    return this.prepareWhatsappOptIn(group, participant, dto.whatsappPhone);
+  }
+
+  private async prepareWhatsappOptIn(
+    group: SecretSantaGroup,
+    participant: SecretSantaParticipant,
+    whatsappPhone?: string | null,
+  ): Promise<WhatsappOptInDto> {
+    let changed = false;
+    if (whatsappPhone !== undefined && whatsappPhone !== participant.whatsappPhone) {
+      participant.whatsappPhone = whatsappPhone;
+      changed = true;
+    }
+    if (!participant.whatsappOptInCode) {
+      participant.whatsappOptInCode = this.waha.generateOptInCode();
+      changed = true;
+    }
+    if (changed) {
+      await this.participants.save(participant);
+    }
+
+    const prompt = this.waha.buildOptInPrompt(participant.whatsappOptInCode, group.name);
+    return {
+      enabled: this.waha.isEnabled() && Boolean(prompt.botPhone),
+      optedIn: Boolean(participant.whatsappOptInAt && participant.whatsappChatId),
+      optedInAt: participant.whatsappOptInAt,
+      whatsappPhone: participant.whatsappPhone,
+      code: prompt.code,
+      botPhone: prompt.botPhone,
+      whatsappUrl: prompt.whatsappUrl,
+      messageText: prompt.messageText,
+    };
+  }
+
+  /**
+   * Recebe eventos do WAHA (`message` / `message.any`). Quando um participante envia o código
+   * `PAPEL-XXXXXX` para o bot, confirma o opt-in e responde com o link pessoal do sorteio.
+   */
+  async handleWahaWebhook(
+    body: Record<string, unknown>,
+    providedSecret?: string,
+  ): Promise<WahaWebhookAckDto> {
+    if (!this.waha.verifyWebhookSecret(providedSecret)) {
+      throw new UnauthorizedException(i18nKey('secretSanta.invalidWebhookSecret'));
+    }
+
+    const event = typeof body?.event === 'string' ? body.event : '';
+    if (event !== 'message' && event !== 'message.any') {
+      return { matched: false, participantId: null };
+    }
+
+    const payload = (body?.payload ?? {}) as Record<string, unknown>;
+    const fromMe = Boolean(payload.fromMe);
+    const from = typeof payload.from === 'string' ? payload.from.trim() : '';
+    const text = typeof payload.body === 'string' ? payload.body : '';
+
+    if (fromMe || !from || from.endsWith('@g.us')) {
+      return { matched: false, participantId: null };
+    }
+
+    const code = this.waha.extractOptInCode(text);
+    if (!code) {
+      return { matched: false, participantId: null };
+    }
+
+    const participant = await this.participants.findOne({ where: { whatsappOptInCode: code } });
+    if (!participant) {
+      return { matched: false, participantId: null };
+    }
+
+    const group = await this.findGroupOrThrow(participant.groupId);
+    participant.whatsappChatId = from;
+    participant.whatsappOptInAt = new Date();
+    if (!participant.whatsappPhone && from.endsWith('@c.us')) {
+      participant.whatsappPhone = from.replace(/@.*/, '');
+    }
+    await this.participants.save(participant);
+
+    const accessUrl = this.participantAccessUrl(group, participant);
+    const reply =
+      `✅ Pronto, ${participant.displayName}! Você ativou os avisos do Papelzin para "${group.name}".\n\n` +
+      `Quando o sorteio sair ou chegar alguma pergunta anônima, eu te aviso por aqui! 🎁\n\n` +
+      `Seu acesso: ${accessUrl}`;
+    await this.waha.sendText(from, reply);
+
+    return { matched: true, participantId: participant.id };
+  }
+
+  /**
+   * Dispara um lembrete pelo bot WAHA SOMENTE para participantes que confirmaram opt-in.
+   */
+  async notifyOptedInWhatsapp(
+    groupId: string,
+    userId: string,
+    dto: NotifyWhatsappGroupDto,
+  ): Promise<WhatsappNotifyResultDto> {
+    const group = await this.requireOwner(groupId, userId);
+    if (!this.waha.isEnabled()) {
+      throw new BadRequestException(i18nKey('secretSanta.whatsappBotDisabled'));
+    }
+
+    const participants = await this.participants.find({ where: { groupId } });
+    let sent = 0;
+    let skipped = 0;
+
+    for (const p of participants) {
+      if (!p.whatsappOptInAt || !p.whatsappChatId) {
+        skipped++;
+        continue;
+      }
+      const accessUrl = this.participantAccessUrl(group, p);
+      const customLine = dto.message ? `${dto.message}\n\n` : '';
+      const statusHint =
+        group.status === 'open'
+          ? 'Acesse seu link para conferir ou preencher seus dados de presente:'
+          : 'Acesse seu link para abrir seu papelzin e ver perguntas anônimas:';
+      const text = `🎁 *${group.name}* (${this.config.get<string>('app.name', 'Papelzin')})\n\nOi, ${p.displayName}!\n${customLine}${statusHint}\n${accessUrl}`;
+
+      const ok = await this.waha.sendText(p.whatsappChatId, text);
+      if (ok) sent++;
+      else skipped++;
+    }
+
+    return { sent, skipped };
+  }
+
   // ==================== HELPERS INTERNOS ====================
 
   private async applyPreferences(
@@ -1226,6 +1391,7 @@ export class SecretSantaService {
   ): Promise<MyParticipantDto> {
     if (dto.displayName !== undefined) participant.displayName = dto.displayName;
     if (dto.nickname !== undefined) participant.nickname = dto.nickname;
+    if (dto.whatsappPhone !== undefined) participant.whatsappPhone = dto.whatsappPhone;
     participant.giftPreferences = this.mergePreferences(
       participant.giftPreferences,
       dto.giftPreferences,
@@ -1356,13 +1522,20 @@ export class SecretSantaService {
     participants: SecretSantaParticipant[],
   ): Promise<void> {
     for (const p of participants) {
-      const recipient = await this.resolveNotificationRecipient(p);
-      if (!recipient) continue;
       const revealUrl = this.participantAccessUrl(group, p);
-      try {
-        await this.mail.sendSecretSantaDrawn(recipient, { groupName: group.name, revealUrl });
-      } catch (err) {
-        this.logger.warn(`Falha ao notificar sorteio: ${(err as Error).message}`);
+      const recipient = await this.resolveNotificationRecipient(p);
+      if (recipient) {
+        try {
+          await this.mail.sendSecretSantaDrawn(recipient, { groupName: group.name, revealUrl });
+        } catch (err) {
+          this.logger.warn(`Falha ao notificar sorteio: ${(err as Error).message}`);
+        }
+      }
+      if (p.whatsappOptInAt && p.whatsappChatId && this.waha.isEnabled()) {
+        const msg =
+          `🎉 *O sorteio de "${group.name}" já saiu!*\n\n` +
+          `Oi, ${p.displayName}! Clique abaixo para abrir seu papelzin e descobrir quem você tirou (sigilo total!):\n${revealUrl}`;
+        await this.waha.sendText(p.whatsappChatId, msg);
       }
     }
   }
@@ -1373,18 +1546,26 @@ export class SecretSantaService {
     isAnswer: boolean,
     message: string,
   ): Promise<void> {
-    const recipient = await this.resolveNotificationRecipient(participant);
-    if (!recipient) return;
     const groupUrl = this.participantAccessUrl(group, participant);
-    try {
-      await this.mail.sendSecretSantaQuestion(recipient, {
-        groupName: group.name,
-        isAnswer,
-        message,
-        groupUrl,
-      });
-    } catch (err) {
-      this.logger.warn(`Falha ao notificar pergunta anônima: ${(err as Error).message}`);
+    const recipient = await this.resolveNotificationRecipient(participant);
+    if (recipient) {
+      try {
+        await this.mail.sendSecretSantaQuestion(recipient, {
+          groupName: group.name,
+          isAnswer,
+          message,
+          groupUrl,
+        });
+      } catch (err) {
+        this.logger.warn(`Falha ao notificar pergunta anônima: ${(err as Error).message}`);
+      }
+    }
+    if (participant.whatsappOptInAt && participant.whatsappChatId && this.waha.isEnabled()) {
+      const title = isAnswer
+        ? `💬 *Seu amigo secreto respondeu em "${group.name}"!*`
+        : `❓ *Nova pergunta anônima em "${group.name}"!*`;
+      const msg = `${title}\n\n"${message}"\n\nAcesse seu papelzin:\n${groupUrl}`;
+      await this.waha.sendText(participant.whatsappChatId, msg);
     }
   }
 

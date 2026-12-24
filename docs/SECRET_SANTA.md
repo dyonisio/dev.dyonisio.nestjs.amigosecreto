@@ -18,11 +18,17 @@ Documentação do módulo `secret-santa` (`apps/api/src/secret-santa/` e `apps/w
 - **Grupos familiares e restrições**:
   - O organizador pode salvar **grupos familiares** (`familyGroups` em `secret_santa_groups`, ex.: *"Família Mateus"*, *"Casa da Vó"*) para que ninguém da mesma família se tire entre si, além de restrições individuais (`secret_santa_exclusions`).
 - **Motor de sorteio e sigilo**:
-  - `draw-engine.ts` resolve um *derangement* válido respeitando todas as restrições (`secret_santa_exclusions` + todos os pares de cada grupo familiar) usando backtracking aleatorizado com heurística MRV.
+  - `draw-engine.ts` resolve um *derangement* válido respeitando todas as restrições (`secret_santa_exclusions` + todos os pares de cada grupo familiar) usando backtracking aleatorizado com heurística MRV, e inclui `auditSecretSantaDraw` (selo de integridade sem spoilers exibido ao organizador).
   - Nenhum endpoint de listagem ou gestão expõe `assignedToId`: nem o organizador vê quem tirou quem (apenas quem já revelou e quantos presentes foram comprados).
   - Cada participante clica em **"Sortear meu amigo!"** (`POST .../reveal`) para abrir o papelzin com toggle de **Mostrar/Esconder** anti-spoiler.
+  - O organizador pode **duplicar** um grupo (`POST /secret-santa/groups/:id/duplicate`) mantendo participantes, grupos familiares e restrições em um novo rascunho para testes (sem copiar confirmações de WhatsApp).
 - **Perguntas anônimas (`secret_santa_questions`)**:
   - Após revelar quem tirou, o participante pode enviar perguntas anônimas ao sorteado e responder às perguntas anônimas recebidas (o autor nunca é retornado ao destinatário).
+- **Notificações via WhatsApp (WAHA — Double Opt-In anti-banimento)**:
+  - Campo opcional de celular/WhatsApp (`whatsappPhone`) junto ao e-mail no cadastro/edição de participantes, no **"Sou eu!"** e no portal do convidado.
+  - Tanto participantes **sem cadastro** (`POST /secret-santa/guest/:token/whatsapp/opt-in`) quanto **contas logadas** (`POST /secret-santa/groups/:id/whatsapp/opt-in`) podem gerar um código único `PAPEL-XXXXXX` e abrir o botão `wa.me` para enviar a mensagem de confirmação ao bot Papelzin.
+  - Quando a mensagem chega no WAHA, o webhook `POST /secret-santa/whatsapp/webhook` valida o segredo (`WAHA_WEBHOOK_SECRET`), encontra o código `PAPEL-XXXXXX`, salva `whatsappChatId` + `whatsappOptInAt` e responde confirmando a ativação + link pessoal.
+  - No painel do organizador aparece quem já ativou (`✓ WhatsApp ativo`) e um botão **"Avisar confirmados no WhatsApp"** (`POST /secret-santa/groups/:id/whatsapp/notify`) que dispara apenas para quem fez opt-in. Avisos de sorteio e perguntas anônimas também são enviados automaticamente no WhatsApp para quem ativou.
 
 ## Tabelas
 
@@ -31,7 +37,7 @@ Documentação do módulo `secret-santa` (`apps/api/src/secret-santa/` e `apps/w
 - `secret_santa_exclusions`
 - `secret_santa_questions`
 
-Migrations: `apps/api/src/database/migrations/1762300000000-AddSecretSanta.ts` e `apps/api/src/database/migrations/1762400000000-AddSecretSantaFamilyGroups.ts`.
+Migrations: `1762300000000-AddSecretSanta.ts`, `1762400000000-AddSecretSantaFamilyGroups.ts` e `1762500000000-AddSecretSantaWhatsapp.ts` (em `apps/api/src/database/migrations/`).
 
 ## E-mails
 

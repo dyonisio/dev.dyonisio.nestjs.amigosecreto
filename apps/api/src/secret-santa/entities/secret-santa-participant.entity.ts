@@ -18,6 +18,7 @@ import { SecretSantaGroup } from './secret-santa-group.entity';
  */
 @Entity({ name: 'secret_santa_participants' })
 @Index('UQ_secret_santa_participants_accessTokenHash', ['accessTokenHash'], { unique: true })
+@Index('UQ_secret_santa_participants_whatsappOptInCode', ['whatsappOptInCode'], { unique: true })
 export class SecretSantaParticipant {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_secret_santa_participants_id' })
   id: string;
@@ -50,6 +51,22 @@ export class SecretSantaParticipant {
   /** E-mail informado pelo organizador ou salvo pelo participante convidado para avisos. */
   @Column({ type: 'varchar', length: 255, nullable: true })
   contactEmail: string | null;
+
+  /** Número de celular/WhatsApp informado pelo organizador ou participante (opcional). */
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  whatsappPhone: string | null;
+
+  /** ChatId verificado retornado pelo WAHA (@c.us ou @lid) após o participante enviar o código ao bot. */
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  whatsappChatId: string | null;
+
+  /** Código curto (ex.: PAPEL-7K3M9P) usado no double opt-in iniciado pelo usuário no WhatsApp. */
+  @Column({ type: 'varchar', length: 24, nullable: true })
+  whatsappOptInCode: string | null;
+
+  /** Momento em que o participante confirmou o recebimento de avisos mandando o código ao bot. */
+  @Column({ type: Date, nullable: true })
+  whatsappOptInAt: Date | null;
 
   @Column({ type: 'varchar', length: 24, default: 'unclaimed' })
   claimStatus: ClaimStatus;

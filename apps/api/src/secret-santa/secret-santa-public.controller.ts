@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiCreatedResponse,
   ApiHeader,
@@ -17,6 +28,7 @@ import {
   GuestJoinGroupDto,
   GuestLinkEmailDto,
   GuestPinDto,
+  RequestWhatsappOptInDto,
   UpdateGiftStatusDto,
   UpdateMyPreferencesDto,
 } from './dto/secret-santa.dto';
@@ -29,6 +41,8 @@ import {
   PublicInviteGroupDto,
   QuestionsListDto,
   SecretSantaQuestionDto,
+  WahaWebhookAckDto,
+  WhatsappOptInDto,
 } from './dto/secret-santa-response.dto';
 import { SecretSantaService } from './secret-santa.service';
 
@@ -195,5 +209,37 @@ export class SecretSantaPublicController {
     @Headers('x-guest-pin-token') pinSessionToken?: string,
   ): Promise<GuestLinkEmailResultDto> {
     return this.service.linkGuestEmail(token, dto, pinSessionToken);
+  }
+
+  @Post('guest/:token/whatsapp/opt-in')
+  @AuthRateLimit()
+  @ApiHeader({ name: 'x-guest-pin-token', required: false })
+  @ApiOperation({
+    summary: 'Generate a WhatsApp opt-in code and wa.me link for this guest participant',
+  })
+  @ApiOkResponse({ type: WhatsappOptInDto })
+  @ApiErrors([401, 'PIN required'], [404, 'Invalid token'])
+  requestGuestWhatsappOptIn(
+    @Param('token') token: string,
+    @Body() dto: RequestWhatsappOptInDto,
+    @Headers('x-guest-pin-token') pinSessionToken?: string,
+  ): Promise<WhatsappOptInDto> {
+    return this.service.requestGuestWhatsappOptIn(token, dto, pinSessionToken);
+  }
+
+  @Post('whatsapp/webhook')
+  @HttpCode(HttpStatus.OK)
+  @ApiHeader({ name: 'x-waha-webhook-secret', required: false })
+  @ApiOperation({
+    summary: 'Receive incoming WAHA message webhooks to confirm participant WhatsApp opt-in codes',
+  })
+  @ApiOkResponse({ type: WahaWebhookAckDto })
+  @ApiErrors([401, 'Invalid webhook secret'])
+  handleWahaWebhook(
+    @Body() body: Record<string, unknown>,
+    @Query('secret') querySecret?: string,
+    @Headers('x-waha-webhook-secret') headerSecret?: string,
+  ): Promise<WahaWebhookAckDto> {
+    return this.service.handleWahaWebhook(body, headerSecret ?? querySecret);
   }
 }

@@ -1590,6 +1590,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/secret-santa/groups/{id}/whatsapp/opt-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate a WhatsApp opt-in code and wa.me link for the current signed-in participant */
+        post: operations["SecretSantaController_requestMyWhatsappOptIn_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/secret-santa/groups/{id}/whatsapp/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a WhatsApp bot notification to all opted-in participants in this group (organizer only) */
+        post: operations["SecretSantaController_notifyOptedInWhatsapp_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/secret-santa/invite/{code}/claim/{pid}": {
         parameters: {
             query?: never;
@@ -1840,6 +1874,40 @@ export interface paths {
         put?: never;
         /** Save email for notifications and send an account-linking email */
         post: operations["SecretSantaPublicController_linkGuestEmail_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/secret-santa/guest/{token}/whatsapp/opt-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate a WhatsApp opt-in code and wa.me link for this guest participant */
+        post: operations["SecretSantaPublicController_requestGuestWhatsappOptIn_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/secret-santa/whatsapp/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receive incoming WAHA message webhooks to confirm participant WhatsApp opt-in codes */
+        post: operations["SecretSantaPublicController_handleWahaWebhook_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2817,6 +2885,12 @@ export interface components {
             /** @description Visible only to group organizer */
             contactEmail: string | null;
             /** @description Visible only to group organizer */
+            whatsappPhone: string | null;
+            /** @description True when this participant confirmed WhatsApp notifications via the bot */
+            whatsappOptedIn: boolean;
+            /** Format: date-time */
+            whatsappOptInAt: string | null;
+            /** @description Visible only to group organizer */
             pendingClaimNote: string | null;
             /** @description Visible only to group organizer */
             pendingClaimEmail: string | null;
@@ -2854,6 +2928,11 @@ export interface components {
             displayName: string;
             nickname: string | null;
             contactEmail: string | null;
+            whatsappPhone: string | null;
+            whatsappOptedIn: boolean;
+            /** Format: date-time */
+            whatsappOptInAt: string | null;
+            whatsappOptInCode: string | null;
             /** @enum {string} */
             claimStatus: "unclaimed" | "pending" | "claimed";
             hasAccount: boolean;
@@ -2906,6 +2985,9 @@ export interface components {
             myParticipant: components["schemas"]["MyParticipantDto"] | null;
             /** @description Spoiler-free integrity audit of the current draw (populated when drawn/finished) */
             drawAudit: components["schemas"]["DrawAuditDto"] | null;
+            /** @description True when the WAHA WhatsApp bot is configured and available */
+            whatsappBotEnabled: boolean;
+            whatsappBotPhone: string | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -2949,6 +3031,8 @@ export interface components {
             nickname?: string | null;
             /** @example carlos@example.com */
             contactEmail?: string | null;
+            /** @example (15) 99999-9999 */
+            whatsappPhone?: string | null;
             giftPreferences?: components["schemas"]["GiftPreferencesDto"];
         };
         AddParticipantsBatchDto: {
@@ -2959,6 +3043,8 @@ export interface components {
             displayName?: string;
             nickname?: string | null;
             contactEmail?: string | null;
+            /** @example (15) 99999-9999 */
+            whatsappPhone?: string | null;
             giftPreferences?: components["schemas"]["GiftPreferencesDto"];
         };
         ParticipantInviteLinkDto: {
@@ -2997,6 +3083,8 @@ export interface components {
         UpdateMyPreferencesDto: {
             displayName?: string;
             nickname?: string | null;
+            /** @example (15) 99999-9999 */
+            whatsappPhone?: string | null;
             giftPreferences: components["schemas"]["GiftPreferencesDto"];
         };
         UpdateGiftStatusDto: {
@@ -3024,6 +3112,29 @@ export interface components {
         AnswerQuestionDto: {
             /** @example Prefiro lisa, de preferência azul marinho! */
             answer: string;
+        };
+        RequestWhatsappOptInDto: {
+            /** @example (15) 99999-9999 */
+            whatsappPhone?: string | null;
+        };
+        WhatsappOptInDto: {
+            enabled: boolean;
+            optedIn: boolean;
+            /** Format: date-time */
+            optedInAt: string | null;
+            whatsappPhone: string | null;
+            code: string;
+            botPhone: string | null;
+            whatsappUrl: string | null;
+            messageText: string;
+        };
+        NotifyWhatsappGroupDto: {
+            /** @example Pessoal, preencham o número da Havaiana até sexta! */
+            message?: string | null;
+        };
+        WhatsappNotifyResultDto: {
+            sent: number;
+            skipped: number;
         };
         ClaimParticipantDto: {
             /** @description Short note to help the organizer confirm it is you */
@@ -3073,6 +3184,8 @@ export interface components {
              * @example carlos@example.com
              */
             email?: string | null;
+            /** @example (15) 99999-9999 */
+            whatsappPhone?: string | null;
         };
         GuestJoinGroupDto: {
             /** @example Prima Bia */
@@ -3080,6 +3193,8 @@ export interface components {
             nickname?: string | null;
             /** @example bia@example.com */
             email?: string | null;
+            /** @example (15) 99999-9999 */
+            whatsappPhone?: string | null;
         };
         GuestGroupInfoDto: {
             id: string;
@@ -3096,6 +3211,8 @@ export interface components {
             budgetMaxCents: number | null;
             giftFields: components["schemas"]["GiftFieldConfigResponseDto"][];
             participantCount: number;
+            whatsappBotEnabled: boolean;
+            whatsappBotPhone: string | null;
         };
         GuestPortalDto: {
             requiresPin: boolean;
@@ -3121,6 +3238,8 @@ export interface components {
         GuestLinkEmailDto: {
             /** @example carlos@example.com */
             email: string;
+            /** @example (15) 99999-9999 */
+            whatsappPhone?: string | null;
             /**
              * @description Send a quick-access email with a button to save/link the account
              * @default true
@@ -3132,6 +3251,10 @@ export interface components {
             emailSent: boolean;
             /** @description Whether an account already exists with this email */
             accountExists: boolean;
+        };
+        WahaWebhookAckDto: {
+            matched: boolean;
+            participantId: string | null;
         };
     };
     responses: never;
@@ -8108,6 +8231,125 @@ export interface operations {
             };
         };
     };
+    SecretSantaController_requestMyWhatsappOptIn_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language for error messages */
+                "Accept-Language"?: "en" | "pt-BR";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestWhatsappOptInDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsappOptInDto"];
+                };
+            };
+            /** @description Missing, invalid or expired token, or the session was ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not a member */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Group not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SecretSantaController_notifyOptedInWhatsapp_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language for error messages */
+                "Accept-Language"?: "en" | "pt-BR";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyWhatsappGroupDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsappNotifyResultDto"];
+                };
+            };
+            /** @description WhatsApp bot disabled */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Missing, invalid or expired token, or the session was ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Organizer only */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Group not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     SecretSantaController_claimAsUser_v1: {
         parameters: {
             query?: never;
@@ -8899,6 +9141,96 @@ export interface operations {
             };
             /** @description Too many attempts — see the Retry-After header */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SecretSantaPublicController_requestGuestWhatsappOptIn_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-guest-pin-token"?: string;
+                /** @description Language for error messages */
+                "Accept-Language"?: "en" | "pt-BR";
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestWhatsappOptInDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsappOptInDto"];
+                };
+            };
+            /** @description PIN required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Invalid token */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Too many attempts — see the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SecretSantaPublicController_handleWahaWebhook_v1: {
+        parameters: {
+            query: {
+                secret: string;
+            };
+            header?: {
+                "x-waha-webhook-secret"?: string;
+                /** @description Language for error messages */
+                "Accept-Language"?: "en" | "pt-BR";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WahaWebhookAckDto"];
+                };
+            };
+            /** @description Invalid webhook secret */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -16,6 +16,7 @@ import {
   saveGuestAccess,
   StatusBadge,
   ThemeBadge,
+  WhatsappOptInCard,
 } from './SecretSantaShared';
 
 const pinStorageKey = (token: string) => `papelzin.pin.${token}`;
@@ -40,8 +41,9 @@ export function GuestPortalPage() {
   const [newPin, setNewPin] = useState('');
   const [pinSaved, setPinSaved] = useState(false);
 
-  // Banner amigável de vínculo de e-mail
+  // Banner amigável de vínculo de e-mail e celular
   const [emailInput, setEmailInput] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
   const [emailLinkedNotice, setEmailLinkedNotice] = useState<string | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [copiedSelfLink, setCopiedSelfLink] = useState(false);
@@ -118,7 +120,11 @@ export function GuestPortalPage() {
     void emailAction.run(async () => {
       const { data, error } = await api.POST('/api/v1/secret-santa/guest/{token}/link-email', {
         params: { path: { token }, header: pinHeaders },
-        body: { email: emailInput.trim(), sendEmail: true },
+        body: {
+          email: emailInput.trim(),
+          whatsappPhone: phoneInput.trim() || null,
+          sendEmail: true,
+        },
       });
       if (error || !data) throw error;
       setEmailLinkedNotice(f(m.secretSanta.guest.emailSaved, { email: data.email }));
@@ -258,6 +264,16 @@ export function GuestPortalPage() {
                             aria-label={m.common.email}
                             required
                           />
+                          <input
+                            type="tel"
+                            value={phoneInput}
+                            onChange={(e) => setPhoneInput(e.target.value)}
+                            placeholder={
+                              portal.participant.whatsappPhone ??
+                              m.secretSanta.fields.whatsappPhonePlaceholder
+                            }
+                            aria-label={m.secretSanta.fields.whatsappPhone}
+                          />
                           <button type="submit" disabled={emailAction.busy || !emailInput.trim()}>
                             {m.secretSanta.guest.saveEmailButton}
                           </button>
@@ -282,6 +298,23 @@ export function GuestPortalPage() {
                     )}
                   </section>
                 )}
+
+                <WhatsappOptInCard
+                  botEnabled={portal.group.whatsappBotEnabled}
+                  participant={portal.participant}
+                  onRequestOptIn={async (whatsappPhone) => {
+                    const { data, error } = await api.POST(
+                      '/api/v1/secret-santa/guest/{token}/whatsapp/opt-in',
+                      {
+                        params: { path: { token: token! }, header: pinHeaders },
+                        body: { whatsappPhone: whatsappPhone ?? null },
+                      },
+                    );
+                    if (error || !data) throw error;
+                    return data;
+                  }}
+                  onRefresh={() => portalQuery.reload()}
+                />
 
                 <RevealCard
                   status={portal.group.status}

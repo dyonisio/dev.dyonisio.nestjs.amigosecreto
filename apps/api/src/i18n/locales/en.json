@@ -148,7 +148,9 @@
     "alreadyLinked": "This participant is already linked to an account",
     "cannotAskBeforeReveal": "Reveal who you drew before sending anonymous questions",
     "questionAlreadyAnswered": "This question has already been answered",
-    "cannotRemoveAfterDraw": "You cannot remove participants after the draw. Redraw or reopen first."
+    "cannotRemoveAfterDraw": "You cannot remove participants after the draw. Redraw or reopen first.",
+    "whatsappBotDisabled": "The WhatsApp bot (WAHA) is not configured on this server yet",
+    "invalidWebhookSecret": "Invalid webhook secret"
   },
   "validation": {
     "isEmail": "{field} must be a valid email",

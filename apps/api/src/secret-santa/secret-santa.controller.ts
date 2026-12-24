@@ -34,6 +34,8 @@ import {
   CreateQuestionDto,
   DrawGroupDto,
   JoinGroupDto,
+  NotifyWhatsappGroupDto,
+  RequestWhatsappOptInDto,
   SaveFamilyGroupDto,
   UpdateGiftStatusDto,
   UpdateGroupDto,
@@ -51,6 +53,8 @@ import {
   ParticipantSummaryDto,
   QuestionsListDto,
   SecretSantaQuestionDto,
+  WhatsappNotifyResultDto,
+  WhatsappOptInDto,
 } from './dto/secret-santa-response.dto';
 import { SecretSantaService } from './secret-santa.service';
 
@@ -367,6 +371,35 @@ export class SecretSantaController {
     @Body() dto: AnswerQuestionDto,
   ): Promise<SecretSantaQuestionDto> {
     return this.service.answerMyQuestion(id, qid, userId, dto);
+  }
+
+  @Post('groups/:id/whatsapp/opt-in')
+  @ApiOperation({
+    summary: 'Generate a WhatsApp opt-in code and wa.me link for the current signed-in participant',
+  })
+  @ApiOkResponse({ type: WhatsappOptInDto })
+  @ApiErrors([403, 'Not a member'], [404, 'Group not found'])
+  requestMyWhatsappOptIn(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: RequestWhatsappOptInDto,
+  ): Promise<WhatsappOptInDto> {
+    return this.service.requestMyWhatsappOptIn(id, userId, dto);
+  }
+
+  @Post('groups/:id/whatsapp/notify')
+  @ApiOperation({
+    summary:
+      'Send a WhatsApp bot notification to all opted-in participants in this group (organizer only)',
+  })
+  @ApiOkResponse({ type: WhatsappNotifyResultDto })
+  @ApiErrors([400, 'WhatsApp bot disabled'], [403, 'Organizer only'], [404, 'Group not found'])
+  notifyOptedInWhatsapp(
+    @Param('id', UuidParam) id: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: NotifyWhatsappGroupDto,
+  ): Promise<WhatsappNotifyResultDto> {
+    return this.service.notifyOptedInWhatsapp(id, userId, dto);
   }
 
   @Post('invite/:code/claim/:pid')

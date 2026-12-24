@@ -103,6 +103,9 @@ jobs:
           PAYMENT_PROVIDERS: ${{ vars.PAYMENT_PROVIDERS }}
           INFINITEPAY_HANDLE: ${{ vars.INFINITEPAY_HANDLE }}
           APPLE_CLIENT_IDS: ${{ vars.APPLE_CLIENT_IDS }}
+          WAHA_API_URL: ${{ vars.WAHA_API_URL }}
+          WAHA_SESSION: ${{ vars.WAHA_SESSION }}
+          WAHA_BOT_PHONE: ${{ vars.WAHA_BOT_PHONE }}
           STAGE: ${{ inputs.stage }}
           REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
         # Valores via variáveis de ambiente (não interpolados no script): sem injeção de comandos.
@@ -137,6 +140,9 @@ jobs:
           [ -n "$INFINITEPAY_HANDLE" ] && params+=(--param="infinitepayHandle=$INFINITEPAY_HANDLE")
           [ -n "$API_DOMAIN" ] && params+=(--param="paymentsPublicApiUrl=https://$API_DOMAIN")
           [ -n "$APPLE_CLIENT_IDS" ] && params+=(--param="appleClientIds=$APPLE_CLIENT_IDS")
+          [ -n "$WAHA_API_URL" ] && params+=(--param="wahaApiUrl=$WAHA_API_URL")
+          [ -n "$WAHA_SESSION" ] && params+=(--param="wahaSession=$WAHA_SESSION")
+          [ -n "$WAHA_BOT_PHONE" ] && params+=(--param="wahaBotPhone=$WAHA_BOT_PHONE")
           if [ -n "$API_DOMAIN" ] && [ -n "$API_CERTIFICATE_ARN" ]; then
             params+=(--param="apiDomain=$API_DOMAIN" --param="apiCertificateArn=$API_CERTIFICATE_ARN")
             params+=(--param="appUrl=https://$API_DOMAIN")

@@ -129,6 +129,17 @@ export class ParticipantSummaryDto {
   contactEmail: string | null;
 
   @ApiProperty({ nullable: true, type: String, description: 'Visible only to group organizer' })
+  whatsappPhone: string | null;
+
+  @ApiProperty({
+    description: 'True when this participant confirmed WhatsApp notifications via the bot',
+  })
+  whatsappOptedIn: boolean;
+
+  @ApiProperty({ nullable: true, type: Date })
+  whatsappOptInAt: Date | null;
+
+  @ApiProperty({ nullable: true, type: String, description: 'Visible only to group organizer' })
   pendingClaimNote: string | null;
 
   @ApiProperty({ nullable: true, type: String, description: 'Visible only to group organizer' })
@@ -161,6 +172,9 @@ export class ParticipantSummaryDto {
       revealed: Boolean(p.revealedAt),
       isMe,
       contactEmail: options.isOwner ? p.contactEmail : null,
+      whatsappPhone: options.isOwner ? p.whatsappPhone : null,
+      whatsappOptedIn: Boolean(p.whatsappOptInAt && p.whatsappChatId),
+      whatsappOptInAt: p.whatsappOptInAt,
       pendingClaimNote: options.isOwner ? p.pendingClaimNote : null,
       pendingClaimEmail: options.isOwner ? p.pendingClaimEmail : null,
       giftPreferences: options.isOwner ? GiftPreferencesResponseDto.from(p.giftPreferences) : null,
@@ -181,6 +195,18 @@ export class MyParticipantDto {
 
   @ApiProperty({ nullable: true, type: String })
   contactEmail: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  whatsappPhone: string | null;
+
+  @ApiProperty()
+  whatsappOptedIn: boolean;
+
+  @ApiProperty({ nullable: true, type: Date })
+  whatsappOptInAt: Date | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  whatsappOptInCode: string | null;
 
   @ApiProperty({ enum: CLAIM_STATUSES })
   claimStatus: ClaimStatus;
@@ -222,6 +248,10 @@ export class MyParticipantDto {
       displayName: p.displayName,
       nickname: p.nickname,
       contactEmail: p.contactEmail,
+      whatsappPhone: p.whatsappPhone,
+      whatsappOptedIn: Boolean(p.whatsappOptInAt && p.whatsappChatId),
+      whatsappOptInAt: p.whatsappOptInAt,
+      whatsappOptInCode: p.whatsappOptInCode,
       claimStatus: p.claimStatus,
       hasAccount: Boolean(p.userId),
       hasPin: Boolean(p.pinHash),
@@ -471,6 +501,12 @@ export class GroupDetailDto {
   })
   drawAudit: DrawAuditDto | null;
 
+  @ApiProperty({ description: 'True when the WAHA WhatsApp bot is configured and available' })
+  whatsappBotEnabled: boolean;
+
+  @ApiProperty({ nullable: true, type: String })
+  whatsappBotPhone: string | null;
+
   @ApiProperty()
   createdAt: Date;
 }
@@ -605,6 +641,12 @@ export class GuestGroupInfoDto {
 
   @ApiProperty()
   participantCount: number;
+
+  @ApiProperty()
+  whatsappBotEnabled: boolean;
+
+  @ApiProperty({ nullable: true, type: String })
+  whatsappBotPhone: string | null;
 }
 
 export class GuestPortalDto {
@@ -680,4 +722,46 @@ export class QuestionsListDto {
 
   @ApiProperty({ type: [SecretSantaQuestionDto] })
   received: SecretSantaQuestionDto[];
+}
+
+export class WhatsappOptInDto {
+  @ApiProperty()
+  enabled: boolean;
+
+  @ApiProperty()
+  optedIn: boolean;
+
+  @ApiProperty({ nullable: true, type: Date })
+  optedInAt: Date | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  whatsappPhone: string | null;
+
+  @ApiProperty()
+  code: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  botPhone: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  whatsappUrl: string | null;
+
+  @ApiProperty()
+  messageText: string;
+}
+
+export class WhatsappNotifyResultDto {
+  @ApiProperty()
+  sent: number;
+
+  @ApiProperty()
+  skipped: number;
+}
+
+export class WahaWebhookAckDto {
+  @ApiProperty()
+  matched: boolean;
+
+  @ApiProperty({ nullable: true, type: String })
+  participantId: string | null;
 }

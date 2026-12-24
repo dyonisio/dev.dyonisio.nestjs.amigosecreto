@@ -6,12 +6,14 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { Role } from '../src/common/enums/role.enum';
 import { MailService } from '../src/mail/mail.service';
+import { WahaService } from '../src/secret-santa/waha.service';
 import { UsersService } from '../src/users/users.service';
 
 describe('Secret Santa / Papelzin (e2e)', () => {
   let app: INestApplication<App>;
   let users: UsersService;
   let mail: MailService;
+  let waha: WahaService;
 
   const http = () => request(app.getHttpServer());
 
@@ -33,6 +35,7 @@ describe('Secret Santa / Papelzin (e2e)', () => {
     await app.init();
     users = app.get(UsersService);
     mail = app.get(MailService);
+    waha = app.get(WahaService);
   });
 
   afterAll(() => app.close());
@@ -221,16 +224,104 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .send({ pin: '4321' })
       .expect(201);
 
-    // Tio Carlos salva e-mail pelo banner de vínculo (recebe e-mail com link de acesso + criar conta)
+    // Tio Carlos salva e-mail + celular pelo banner de vínculo (recebe e-mail com link de acesso + criar conta)
     const linkEmailSpy = jest.spyOn(mail, 'sendSecretSantaLinkEmail');
     const linkEmailRes = await http()
       .post(`/api/v1/secret-santa/guest/${carlosToken}/link-email`)
       .set('x-guest-pin-token', carlosPinSession)
-      .send({ email: 'carlos@papelzin.test' })
+      .send({ email: 'carlos@papelzin.test', whatsappPhone: '(15) 99999-1111' })
       .expect(201);
     expect(linkEmailRes.body.email).toBe('carlos@papelzin.test');
     expect(linkEmailRes.body.accountExists).toBe(false);
     expect(linkEmailSpy).toHaveBeenCalledTimes(1);
+
+    // Double opt-in WhatsApp: dono (logado) e Tio Carlos (convidado) geram código e confirmam via webhook WAHA
+    jest.spyOn(waha, 'verifyWebhookSecret').mockImplementation((s) => s === 'hook-ok');
+    jest.spyOn(waha, 'isEnabled').mockReturnValue(true);
+    const wahaSendSpy = jest.spyOn(waha, 'sendText').mockResolvedValue(true);
+
+    const ownerOptIn = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/opt-in`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ whatsappPhone: '15988887777' })
+      .expect(201);
+    expect(ownerOptIn.body.code).toMatch(/^PAPEL-[A-Z0-9]{6}$/);
+    expect(ownerOptIn.body.optedIn).toBe(false);
+
+    const carlosOptIn = await http()
+      .post(`/api/v1/secret-santa/guest/${carlosToken}/whatsapp/opt-in`)
+      .set('x-guest-pin-token', carlosPinSession)
+      .send({})
+      .expect(201);
+    expect(carlosOptIn.body.code).toMatch(/^PAPEL-[A-Z0-9]{6}$/);
+
+    // Webhook rejeita segredo inválido -> 401
+    await http()
+      .post('/api/v1/secret-santa/whatsapp/webhook?secret=wrong')
+      .send({ event: 'message', payload: {} })
+      .expect(401);
+
+    // Webhook ignora eventos irrelevantes, fromMe e mensagens sem código
+    const ignored1 = await http()
+      .post('/api/v1/secret-santa/whatsapp/webhook?secret=hook-ok')
+      .send({ event: 'session.status', payload: {} })
+      .expect(200);
+    expect(ignored1.body.matched).toBe(false);
+
+    const ignored2 = await http()
+      .post('/api/v1/secret-santa/whatsapp/webhook?secret=hook-ok')
+      .send({
+        event: 'message',
+        payload: { fromMe: true, from: '5515988887777@c.us', body: ownerOptIn.body.code },
+      })
+      .expect(200);
+    expect(ignored2.body.matched).toBe(false);
+
+    const ignored3 = await http()
+      .post('/api/v1/secret-santa/whatsapp/webhook?secret=hook-ok')
+      .send({
+        event: 'message',
+        payload: { fromMe: false, from: '5515988887777@c.us', body: 'Oi tudo bem?' },
+      })
+      .expect(200);
+    expect(ignored3.body.matched).toBe(false);
+
+    const ignored4 = await http()
+      .post('/api/v1/secret-santa/whatsapp/webhook?secret=hook-ok')
+      .send({
+        event: 'message',
+        payload: { fromMe: false, from: '5515988887777@c.us', body: 'Código PAPEL-ZZZZZZ' },
+      })
+      .expect(200);
+    expect(ignored4.body.matched).toBe(false);
+
+    // Tio Carlos manda a mensagem com o código dele -> confirma opt-in e recebe resposta do bot!
+    const matched = await http()
+      .post('/api/v1/secret-santa/whatsapp/webhook')
+      .set('x-waha-webhook-secret', 'hook-ok')
+      .send({
+        event: 'message',
+        payload: {
+          fromMe: false,
+          from: '5515999991111@c.us',
+          body: `Oi Papelzin! Quero receber avisos. Código: ${carlosOptIn.body.code}`,
+        },
+      })
+      .expect(200);
+    expect(matched.body.matched).toBe(true);
+    expect(matched.body.participantId).toBe(carlosP.id);
+    expect(wahaSendSpy).toHaveBeenCalledWith(
+      '5515999991111@c.us',
+      expect.stringContaining('Pronto'),
+    );
+
+    // Organizador dispara aviso pelo bot -> só envia para quem confirmou (1 enviado, 3 pulados)
+    const notifyRes = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/notify`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ message: 'Confiram o número da Havaiana!' })
+      .expect(201);
+    expect(notifyRes.body).toEqual({ sent: 1, skipped: 3 });
 
     // 7. Todos preenchem a numeração da Havaiana (tentar sortear antes avisa missingGiftInfo)
     await http()
@@ -796,12 +887,64 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .set('Authorization', `Bearer ${owner.token}`)
       .expect(404);
 
-    // Sorteia -> não pode sortear 2x, nem remover participante, nem self-join
+    // Ativa WhatsApp (opt-in) para todos os 4 participantes sem whatsappPhone prévio
+    // para validar preenchimento automático via @c.us, disparo em grupo aberto, sorteio e perguntas anônimas
+    const waha = app.get(WahaService);
+    const enabledSpy = jest.spyOn(waha, 'isEnabled').mockReturnValue(true);
+    const secretSpy = jest.spyOn(waha, 'verifyWebhookSecret').mockReturnValue(true);
+    const sendSpy = jest.spyOn(waha, 'sendText').mockResolvedValue(true);
+
+    const optOwner = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/opt-in`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({})
+      .expect(201);
+    const optMember = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/opt-in`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .send({})
+      .expect(201);
+    const optA = await http()
+      .post(`/api/v1/secret-santa/guest/${tokenA}/whatsapp/opt-in`)
+      .set('x-guest-pin-token', pinA.body.pinSessionToken)
+      .send({})
+      .expect(201);
+    const optB = await http()
+      .post(`/api/v1/secret-santa/guest/${claimB.body.guestToken}/whatsapp/opt-in`)
+      .send({})
+      .expect(201);
+
+    for (const [idx, opt] of [optOwner, optMember, optA, optB].entries()) {
+      await http()
+        .post('/api/v1/secret-santa/whatsapp/webhook?secret=ok')
+        .send({
+          event: 'message.any',
+          payload: {
+            fromMe: false,
+            from: `551599900000${idx}@c.us`,
+            body: `Quero avisos ${opt.body.code}`,
+          },
+        })
+        .expect(200);
+    }
+
+    // Disparo em grupo ainda aberto, simulando 1 falha de envio (skipped++) e sem mensagem customizada
+    sendSpy.mockResolvedValueOnce(false);
+    const openNotify = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/notify`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({})
+      .expect(201);
+    expect(openNotify.body).toEqual({ sent: 3, skipped: 1 });
+
+    // Sorteia -> envia WhatsApp automático para os 4 confirmados; não pode sortear 2x, nem remover participante, nem self-join
+    sendSpy.mockClear();
     await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/draw`)
       .set('Authorization', `Bearer ${owner.token}`)
       .send({})
       .expect(201);
+    expect(sendSpy).toHaveBeenCalledTimes(4);
     await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/draw`)
       .set('Authorization', `Bearer ${owner.token}`)
@@ -829,6 +972,7 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .post(`/api/v1/secret-santa/guest/${claimB.body.guestToken}/reveal`)
       .expect(201);
 
+    sendSpy.mockClear();
     let qForAId: string;
     if (rOwner.body.assignedTo.id === pA.id) {
       qForAId = (
@@ -856,13 +1000,25 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       ).body.id;
     }
 
-    // Convidado A responde pergunta anônima via rota de convidado!
+    // Convidado A responde pergunta anônima via rota de convidado (dispara WhatsApp de pergunta + resposta)!
     const guestAnswer = await http()
       .post(`/api/v1/secret-santa/guest/${tokenA}/questions/${qForAId}/answer`)
       .set('x-guest-pin-token', pinA.body.pinSessionToken)
       .send({ answer: 'Qualquer ficção científica!' })
       .expect(201);
     expect(guestAnswer.body.answer).toBe('Qualquer ficção científica!');
+    expect(sendSpy).toHaveBeenCalledTimes(2);
+
+    enabledSpy.mockRestore();
+    secretSpy.mockRestore();
+    sendSpy.mockRestore();
+
+    // Bot WhatsApp desligado -> notify retorna 400
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/notify`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({})
+      .expect(400);
 
     // Finaliza grupo -> não permite adicionar participante nem refazer sorteio
     await http()

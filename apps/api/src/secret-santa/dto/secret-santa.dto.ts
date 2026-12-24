@@ -316,6 +316,13 @@ export class AddParticipantDto {
   @MaxLength(255, { message: i18nValidationMessage() })
   contactEmail?: string | null;
 
+  @ApiPropertyOptional({ example: '(15) 99999-9999', maxLength: 32, nullable: true, type: String })
+  @IsOptional()
+  @Transform(trimToNull)
+  @IsString()
+  @MaxLength(32, { message: i18nValidationMessage() })
+  whatsappPhone?: string | null;
+
   @ApiPropertyOptional({ type: GiftPreferencesDto })
   @IsOptional()
   @ValidateNested()
@@ -362,6 +369,13 @@ export class UpdateParticipantDto {
   @IsEmail()
   @MaxLength(255, { message: i18nValidationMessage() })
   contactEmail?: string | null;
+
+  @ApiPropertyOptional({ example: '(15) 99999-9999', maxLength: 32, nullable: true, type: String })
+  @IsOptional()
+  @Transform(trimToNull)
+  @IsString()
+  @MaxLength(32, { message: i18nValidationMessage() })
+  whatsappPhone?: string | null;
 
   @ApiPropertyOptional({ type: GiftPreferencesDto })
   @IsOptional()
@@ -434,6 +448,13 @@ export class UpdateMyPreferencesDto {
   @MaxLength(60, { message: i18nValidationMessage() })
   nickname?: string | null;
 
+  @ApiPropertyOptional({ example: '(15) 99999-9999', maxLength: 32, nullable: true, type: String })
+  @IsOptional()
+  @Transform(trimToNull)
+  @IsString()
+  @MaxLength(32, { message: i18nValidationMessage() })
+  whatsappPhone?: string | null;
+
   @ApiProperty({ type: GiftPreferencesDto })
   @ValidateNested()
   @Type(() => GiftPreferencesDto)
@@ -494,6 +515,13 @@ export class GuestClaimParticipantDto extends ClaimParticipantDto {
   @IsEmail()
   @MaxLength(255, { message: i18nValidationMessage() })
   email?: string | null;
+
+  @ApiPropertyOptional({ example: '(15) 99999-9999', maxLength: 32, nullable: true, type: String })
+  @IsOptional()
+  @Transform(trimToNull)
+  @IsString()
+  @MaxLength(32, { message: i18nValidationMessage() })
+  whatsappPhone?: string | null;
 }
 
 export class JoinGroupDto {
@@ -538,6 +566,13 @@ export class GuestJoinGroupDto {
   @IsEmail()
   @MaxLength(255, { message: i18nValidationMessage() })
   email?: string | null;
+
+  @ApiPropertyOptional({ example: '(15) 99999-9999', maxLength: 32, nullable: true, type: String })
+  @IsOptional()
+  @Transform(trimToNull)
+  @IsString()
+  @MaxLength(32, { message: i18nValidationMessage() })
+  whatsappPhone?: string | null;
 }
 
 export class GuestPinDto {
@@ -554,6 +589,13 @@ export class GuestLinkEmailDto {
   @MaxLength(255, { message: i18nValidationMessage() })
   email: string;
 
+  @ApiPropertyOptional({ example: '(15) 99999-9999', maxLength: 32, nullable: true, type: String })
+  @IsOptional()
+  @Transform(trimToNull)
+  @IsString()
+  @MaxLength(32, { message: i18nValidationMessage() })
+  whatsappPhone?: string | null;
+
   @ApiPropertyOptional({
     default: true,
     description: 'Send a quick-access email with a button to save/link the account',
@@ -561,4 +603,27 @@ export class GuestLinkEmailDto {
   @IsOptional()
   @IsBoolean()
   sendEmail?: boolean;
+}
+
+export class RequestWhatsappOptInDto {
+  @ApiPropertyOptional({ example: '(15) 99999-9999', maxLength: 32, nullable: true, type: String })
+  @IsOptional()
+  @Transform(trimToNull)
+  @IsString()
+  @MaxLength(32, { message: i18nValidationMessage() })
+  whatsappPhone?: string | null;
+}
+
+export class NotifyWhatsappGroupDto {
+  @ApiPropertyOptional({
+    example: 'Pessoal, preencham o número da Havaiana até sexta!',
+    maxLength: 400,
+    nullable: true,
+    type: String,
+  })
+  @IsOptional()
+  @Transform(trimToNull)
+  @IsString()
+  @MaxLength(400, { message: i18nValidationMessage() })
+  message?: string | null;
 }

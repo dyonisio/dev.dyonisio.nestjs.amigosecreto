@@ -26,6 +26,7 @@ import {
   ShoeSizePicker,
   StatusBadge,
   ThemeBadge,
+  WhatsappOptInCard,
   whatsappShareUrl,
 } from './SecretSantaShared';
 
@@ -59,7 +60,9 @@ export function GroupDetailPage() {
   const [newName, setNewName] = useState('');
   const [newNickname, setNewNickname] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  const [newPhone, setNewPhone] = useState('');
   const [batchNames, setBatchNames] = useState('');
+  const [waBroadcastMsg, setWaBroadcastMsg] = useState('');
 
   // Grupos familiares
   const [editingFamilyId, setEditingFamilyId] = useState<string | null>(null);
@@ -78,6 +81,7 @@ export function GroupDetailPage() {
   const [editName, setEditName] = useState('');
   const [editNickname, setEditNickname] = useState('');
   const [editEmail, setEditEmail] = useState('');
+  const [editPhone, setEditPhone] = useState('');
   const [editShoeSize, setEditShoeSize] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [forceDrawMessage, setForceDrawMessage] = useState<string | null>(null);
@@ -124,6 +128,7 @@ export function GroupDetailPage() {
               displayName: newName.trim(),
               nickname: newNickname.trim() || null,
               contactEmail: newEmail.trim() || null,
+              whatsappPhone: newPhone.trim() || null,
             },
           ],
         },
@@ -132,6 +137,7 @@ export function GroupDetailPage() {
       setNewName('');
       setNewNickname('');
       setNewEmail('');
+      setNewPhone('');
       setNotice(f(m.secretSanta.manage.addedCount, { n: '1' }));
       groupQuery.reload();
     });
@@ -187,6 +193,7 @@ export function GroupDetailPage() {
     setEditName(p.displayName);
     setEditNickname(p.nickname ?? '');
     setEditEmail(p.contactEmail ?? '');
+    setEditPhone(p.whatsappPhone ?? '');
     setEditShoeSize(p.giftPreferences?.shoeSize ?? '');
     setEditNotes(p.giftPreferences?.notes ?? '');
   };
@@ -201,6 +208,7 @@ export function GroupDetailPage() {
           displayName: editName.trim(),
           nickname: editNickname.trim() || null,
           contactEmail: editEmail.trim() || null,
+          whatsappPhone: editPhone.trim() || null,
           giftPreferences: {
             shoeSize: editShoeSize.trim() || null,
             notes: editNotes.trim() || null,
@@ -473,6 +481,23 @@ export function GroupDetailPage() {
               groupQuery.reload();
             }}
           />
+
+          <WhatsappOptInCard
+            botEnabled={group.whatsappBotEnabled}
+            participant={group.myParticipant}
+            onRequestOptIn={async (whatsappPhone) => {
+              const { data, error } = await api.POST(
+                '/api/v1/secret-santa/groups/{id}/whatsapp/opt-in',
+                {
+                  params: { path: { id: group.id } },
+                  body: { whatsappPhone: whatsappPhone ?? null },
+                },
+              );
+              if (error || !data) throw error;
+              return data;
+            }}
+            onRefresh={() => groupQuery.reload()}
+          />
         </>
       )}
 
@@ -667,6 +692,13 @@ export function GroupDetailPage() {
                       value={newEmail}
                       onChange={(e) => setNewEmail(e.target.value)}
                     />
+                    <Field
+                      label={m.secretSanta.fields.whatsappPhone}
+                      type="tel"
+                      placeholder={m.secretSanta.fields.whatsappPhonePlaceholder}
+                      value={newPhone}
+                      onChange={(e) => setNewPhone(e.target.value)}
+                    />
                   </div>
                   <div className="panel-actions start">
                     <button type="submit" disabled={action.busy || !newName.trim()}>
@@ -709,6 +741,15 @@ export function GroupDetailPage() {
                     total: String(group.participants.length),
                   })}
                 </span>
+                {(group.whatsappBotEnabled ||
+                  group.participants.some((p) => p.whatsappOptedIn)) && (
+                  <span>
+                    {f(m.secretSanta.manage.whatsappOptedInCount, {
+                      done: String(group.participants.filter((p) => p.whatsappOptedIn).length),
+                      total: String(group.participants.length),
+                    })}
+                  </span>
+                )}
                 {group.status !== 'open' && (
                   <>
                     <span>
@@ -760,6 +801,14 @@ export function GroupDetailPage() {
                           ? m.secretSanta.manage.giftReady
                           : m.secretSanta.manage.giftMissing}
                       </Badge>
+                      {p.whatsappOptedIn ? (
+                        <Badge tone="success">✓ {m.secretSanta.manage.whatsappActiveBadge}</Badge>
+                      ) : (
+                        group.isOwner &&
+                        p.whatsappPhone && (
+                          <Badge tone="warning">{m.secretSanta.manage.whatsappPendingBadge}</Badge>
+                        )
+                      )}
                       {group.status !== 'open' && (
                         <Badge tone={p.revealed ? 'success' : 'neutral'}>
                           {p.revealed
@@ -1052,6 +1101,57 @@ export function GroupDetailPage() {
             </section>
           )}
 
+          {group.isOwner &&
+            group.whatsappBotEnabled &&
+            group.participants.some((p) => p.whatsappOptedIn) && (
+              <section className="card">
+                <div className="card-head">
+                  <div>
+                    <h2>{m.secretSanta.manage.whatsappNotifyTitle}</h2>
+                    <p className="muted">{m.secretSanta.manage.whatsappNotifyHelp}</p>
+                  </div>
+                </div>
+                <form
+                  className="ss-inline-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setNotice(null);
+                    void action.run(async () => {
+                      const { data, error } = await api.POST(
+                        '/api/v1/secret-santa/groups/{id}/whatsapp/notify',
+                        {
+                          params: { path: { id: group.id } },
+                          body: { message: waBroadcastMsg.trim() || null },
+                        },
+                      );
+                      if (error || !data) throw error;
+                      setWaBroadcastMsg('');
+                      setNotice(
+                        f(m.secretSanta.manage.whatsappNotifySuccess, {
+                          sent: String(data.sent),
+                          skipped: String(data.skipped),
+                        }),
+                      );
+                    });
+                  }}
+                  noValidate
+                >
+                  <input
+                    value={waBroadcastMsg}
+                    onChange={(e) => setWaBroadcastMsg(e.target.value)}
+                    placeholder={m.secretSanta.manage.whatsappNotifyPlaceholder}
+                    maxLength={400}
+                  />
+                  <button type="submit" className="primary" disabled={action.busy}>
+                    <Icon name="share" />{' '}
+                    {f(m.secretSanta.manage.whatsappNotifyButton, {
+                      n: String(group.participants.filter((p) => p.whatsappOptedIn).length),
+                    })}
+                  </button>
+                </form>
+              </section>
+            )}
+
           {group.isOwner && (
             <section className="card">
               <div className="card-head">
@@ -1216,6 +1316,13 @@ export function GroupDetailPage() {
               type="email"
               value={editEmail}
               onChange={(e) => setEditEmail(e.target.value)}
+            />
+            <Field
+              label={m.secretSanta.fields.whatsappPhone}
+              type="tel"
+              placeholder={m.secretSanta.fields.whatsappPhonePlaceholder}
+              value={editPhone}
+              onChange={(e) => setEditPhone(e.target.value)}
             />
             <ShoeSizePicker
               label={m.secretSanta.fields.shoeSize}

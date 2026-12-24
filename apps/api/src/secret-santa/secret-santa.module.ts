@@ -11,6 +11,7 @@ import { SecretSantaQuestion } from './entities/secret-santa-question.entity';
 import { SecretSantaPublicController } from './secret-santa-public.controller';
 import { SecretSantaController } from './secret-santa.controller';
 import { SecretSantaService } from './secret-santa.service';
+import { WahaService } from './waha.service';
 
 @Module({
   imports: [
@@ -26,7 +27,7 @@ import { SecretSantaService } from './secret-santa.service';
     MailModule,
   ],
   controllers: [SecretSantaController, SecretSantaPublicController],
-  providers: [SecretSantaService],
-  exports: [SecretSantaService],
+  providers: [SecretSantaService, WahaService],
+  exports: [SecretSantaService, WahaService],
 })
 export class SecretSantaModule {}

@@ -148,7 +148,9 @@
     "alreadyLinked": "Este participante já está vinculado a uma conta",
     "cannotAskBeforeReveal": "Revele quem você tirou antes de enviar perguntas anônimas",
     "questionAlreadyAnswered": "Esta pergunta já foi respondida",
-    "cannotRemoveAfterDraw": "Não é possível remover participantes após o sorteio. Refaça ou reabra o sorteio antes."
+    "cannotRemoveAfterDraw": "Não é possível remover participantes após o sorteio. Refaça ou reabra o sorteio antes.",
+    "whatsappBotDisabled": "O bot de WhatsApp (WAHA) ainda não está configurado neste servidor",
+    "invalidWebhookSecret": "Segredo do webhook inválido"
   },
   "validation": {
     "isEmail": "{field} deve ser um e-mail válido",

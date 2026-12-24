@@ -220,5 +220,13 @@ export default () => {
         region: process.env.SES_REGION ?? process.env.AWS_REGION ?? 'us-east-1',
       },
     },
+    /** WhatsApp via WAHA (opcional). Vazio = integração desligada (sem tentar enviar). */
+    waha: {
+      apiUrl: (process.env.WAHA_API_URL || '').replace(/\/$/, ''),
+      apiKey: process.env.WAHA_API_KEY || '',
+      session: process.env.WAHA_SESSION || 'default',
+      botPhone: (process.env.WAHA_BOT_PHONE || '').replace(/\D/g, ''),
+      webhookSecret: process.env.WAHA_WEBHOOK_SECRET || '',
+    },
   };
 };

@@ -51,6 +51,9 @@ describe('Papelzin (Amigo Secreto / Amigo Havaiana)', () => {
           revealed: false,
           isMe: true,
           contactEmail: 'jane@example.com',
+          whatsappPhone: null,
+          whatsappOptedIn: false,
+          whatsappOptInAt: null,
           pendingClaimNote: null,
           pendingClaimEmail: null,
           giftPreferences: {
@@ -73,6 +76,10 @@ describe('Papelzin (Amigo Secreto / Amigo Havaiana)', () => {
         displayName: 'Jane Doe',
         nickname: null,
         contactEmail: 'jane@example.com',
+        whatsappPhone: null,
+        whatsappOptedIn: false,
+        whatsappOptInAt: null,
+        whatsappOptInCode: null,
         claimStatus: 'claimed',
         hasAccount: true,
         hasPin: false,
@@ -93,6 +100,8 @@ describe('Papelzin (Amigo Secreto / Amigo Havaiana)', () => {
         assignedTo: null,
       },
       drawAudit: null,
+      whatsappBotEnabled: false,
+      whatsappBotPhone: null,
       createdAt: '2026-12-01T00:00:00.000Z',
     };
 
@@ -130,12 +139,18 @@ describe('Papelzin (Amigo Secreto / Amigo Havaiana)', () => {
         budgetMaxCents: 8000,
         giftFields: havaianasFields,
         participantCount: 4,
+        whatsappBotEnabled: true,
+        whatsappBotPhone: '5515991913590',
       },
       participant: {
         id: 'p-guest',
         displayName: 'Tio Carlos',
         nickname: null,
         contactEmail: null,
+        whatsappPhone: null,
+        whatsappOptedIn: false,
+        whatsappOptInAt: null,
+        whatsappOptInCode: null,
         claimStatus: 'claimed',
         hasAccount: false,
         hasPin: false,
@@ -209,6 +224,7 @@ describe('Papelzin (Amigo Secreto / Amigo Havaiana)', () => {
       await lastBody(fetch, 'POST', '/api/v1/secret-santa/guest/tok-carlos/link-email'),
     ).toEqual({
       email: 'carlos@example.com',
+      whatsappPhone: null,
       sendEmail: true,
     });
   });
@@ -259,12 +275,18 @@ describe('Papelzin (Amigo Secreto / Amigo Havaiana)', () => {
             budgetMaxCents: null,
             giftFields: havaianasFields,
             participantCount: 3,
+            whatsappBotEnabled: false,
+            whatsappBotPhone: null,
           },
           participant: {
             id: 'p-9',
             displayName: 'Tio Carlos',
             nickname: 'Carlão',
             contactEmail: null,
+            whatsappPhone: null,
+            whatsappOptedIn: false,
+            whatsappOptInAt: null,
+            whatsappOptInCode: null,
             claimStatus: 'claimed',
             hasAccount: false,
             hasPin: false,
@@ -301,6 +323,7 @@ describe('Papelzin (Amigo Secreto / Amigo Havaiana)', () => {
     ).toEqual({
       note: null,
       email: null,
+      whatsappPhone: null,
     });
   });
 });

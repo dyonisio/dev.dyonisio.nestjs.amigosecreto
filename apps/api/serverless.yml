@@ -77,6 +77,13 @@ provider:
     STORAGE_DRIVER: s3
     STORAGE_S3_BUCKET: !Ref UploadsBucket
 
+    # WhatsApp via WAHA (opcional — vazio = desligado). Segredos no SSM Parameter Store.
+    WAHA_API_URL: ${param:wahaApiUrl, ''}
+    WAHA_SESSION: ${param:wahaSession, 'default'}
+    WAHA_BOT_PHONE: ${param:wahaBotPhone, ''}
+    WAHA_API_KEY: ${ssm:/${self:service}/${sls:stage}/WAHA_API_KEY, ''}
+    WAHA_WEBHOOK_SECRET: ${ssm:/${self:service}/${sls:stage}/WAHA_WEBHOOK_SECRET, ''}
+
     # Logs em JSON (CloudWatch Logs Insights): fatal | error | warn | info | debug
     LOG_LEVEL: ${param:logLevel, 'info'}
 

@@ -665,6 +665,8 @@ const en = {
       notesPlaceholder: 'Anything else your secret friend should know',
       displayName: 'Display name',
       nickname: 'Nickname (optional)',
+      whatsappPhone: 'WhatsApp / Mobile (optional)',
+      whatsappPhonePlaceholder: 'e.g. (15) 99999-9999',
     },
     tabs: {
       mySlip: 'My slip & gift',
@@ -789,6 +791,16 @@ const en = {
       giftMissing: 'Missing info',
       revealedBadge: 'Revealed',
       notRevealedBadge: 'Not revealed',
+      whatsappActiveBadge: 'WhatsApp active',
+      whatsappPendingBadge: 'WhatsApp pending',
+      whatsappOptedInCount: 'WhatsApp active: {done}/{total}',
+      whatsappNotifyTitle: 'Notify via Papelzin WhatsApp bot',
+      whatsappNotifyHelp:
+        'Only sends to participants who confirmed notifications by messaging the bot (protects against spam/bans).',
+      whatsappNotifyPlaceholder:
+        'Optional extra note (e.g. Fill in your Havaianas size by Friday!)',
+      whatsappNotifyButton: 'Send to {n} confirmed',
+      whatsappNotifySuccess: 'WhatsApp sent to {sent} participant(s) ({skipped} without opt-in).',
     },
     questions: {
       title: 'Anonymous questions',
@@ -873,6 +885,17 @@ const en = {
       copyMyLink: 'Copy my personal link',
       bookmarkTip:
         'Your access is saved on this browser! To open from another phone, copy your personal link or link your email.',
+      whatsappCardTitle: 'Receive notifications on WhatsApp',
+      whatsappCardHelp:
+        'To avoid spam blocks, send one quick message with your code to the Papelzin bot — after that you’ll get draw alerts and anonymous questions on WhatsApp!',
+      whatsappActiveTitle: 'WhatsApp notifications active!',
+      whatsappActiveText:
+        'You confirmed with the Papelzin bot and will receive draw and anonymous question alerts on WhatsApp.',
+      whatsappOptInButton: 'I want WhatsApp notifications',
+      whatsappOpenBotButton: 'Open WhatsApp & send code to bot',
+      whatsappCheckButton: 'I sent the message · Check status',
+      whatsappCodeLabel: 'Your confirmation code:',
+      whatsappCopyMsg: 'Copy message',
     },
   },
   magic: {
@@ -1566,6 +1589,8 @@ const ptBR: Dict = {
       notesPlaceholder: 'Qualquer dica extra para quem te tirar',
       displayName: 'Nome exibido',
       nickname: 'Apelido (opcional)',
+      whatsappPhone: 'Celular / WhatsApp (opcional)',
+      whatsappPhonePlaceholder: 'Ex.: (15) 99999-9999',
     },
     tabs: {
       mySlip: 'Meu papelzin',
@@ -1693,6 +1718,16 @@ const ptBR: Dict = {
       giftMissing: 'Falta preencher',
       revealedBadge: 'Já revelou',
       notRevealedBadge: 'Não viu ainda',
+      whatsappActiveBadge: 'WhatsApp ativo',
+      whatsappPendingBadge: 'WhatsApp pendente',
+      whatsappOptedInCount: 'WhatsApp ativo: {done}/{total}',
+      whatsappNotifyTitle: 'Avisar no WhatsApp pelo bot Papelzin',
+      whatsappNotifyHelp:
+        'Envia SOMENTE para quem confirmou mandando o código ao bot (protege contra bloqueio no WhatsApp).',
+      whatsappNotifyPlaceholder: 'Recado opcional (ex.: Preencham o número da Havaiana até sexta!)',
+      whatsappNotifyButton: 'Enviar para {n} confirmado(s)',
+      whatsappNotifySuccess:
+        'WhatsApp enviado para {sent} participante(s) ({skipped} ainda não ativaram).',
     },
     questions: {
       title: 'Perguntas anônimas',
@@ -1778,6 +1813,17 @@ const ptBR: Dict = {
       copyMyLink: 'Copiar meu link pessoal',
       bookmarkTip:
         'Seu acesso já ficou salvo neste navegador! Para abrir em outro celular, copie seu link pessoal ou vincule seu e-mail.',
+      whatsappCardTitle: 'Receber avisos no WhatsApp',
+      whatsappCardHelp:
+        'Para evitar bloqueios, clique abaixo para mandar 1 mensagem rápida com seu código para o bot do Papelzin — depois disso você recebe o sorteio e perguntas anônimas por lá!',
+      whatsappActiveTitle: 'Avisos no WhatsApp ativados!',
+      whatsappActiveText:
+        'Você já confirmou pelo bot do Papelzin e vai receber os avisos do sorteio e perguntas anônimas no WhatsApp.',
+      whatsappOptInButton: 'Quero receber avisos no WhatsApp',
+      whatsappOpenBotButton: 'Abrir WhatsApp e mandar código ao bot',
+      whatsappCheckButton: 'Já enviei a mensagem · Verificar',
+      whatsappCodeLabel: 'Seu código de confirmação:',
+      whatsappCopyMsg: 'Copiar mensagem',
     },
   },
   magic: {
