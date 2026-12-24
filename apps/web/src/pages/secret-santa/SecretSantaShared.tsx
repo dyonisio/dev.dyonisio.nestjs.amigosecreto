@@ -905,19 +905,19 @@ export function WhatsappOptInCard({
   };
 
   return (
-    <section className="card ss-wa-card">
+    <section className="card ss-wa-card is-pending">
       <div className="card-head">
         <div>
+          <span className="ss-wa-alert-pill">{m.secretSanta.guest.whatsappPendingAlertBadge}</span>
           <h2>{m.secretSanta.guest.whatsappCardTitle}</h2>
-          <p className="muted">{m.secretSanta.guest.whatsappCardHelp}</p>
+          <p className="ss-wa-help">{m.secretSanta.guest.whatsappCardHelp}</p>
         </div>
-        <Badge tone="warning">{m.secretSanta.manage.whatsappPendingBadge}</Badge>
       </div>
 
       {autoVerified && <SuccessAlert>{m.secretSanta.guest.whatsappAutoVerified}</SuccessAlert>}
 
       {!optIn ? (
-        <form className="ss-inline-form" onSubmit={handleStart} noValidate>
+        <form className="ss-wa-form" onSubmit={handleStart} noValidate>
           {editingPhone ? (
             <input
               type="tel"
@@ -928,24 +928,34 @@ export function WhatsappOptInCard({
             />
           ) : (
             <div className="ss-saved-phone-pill">
-              <span>{phone}</span>
+              <span className="ss-saved-phone-meta">
+                <strong>{phone}</strong>
+                <span className="ss-unconfirmed-tag">
+                  · {m.secretSanta.guest.whatsappNumberUnconfirmed}
+                </span>
+              </span>
               <button type="button" className="ghost" onClick={() => setEditingPhone(true)}>
                 {m.secretSanta.guest.whatsappEditPhone}
               </button>
             </div>
           )}
-          <button type="submit" className="primary" disabled={action.busy}>
+          <button type="submit" className="ss-wa-cta" disabled={action.busy}>
             <Icon name="share" /> {m.secretSanta.guest.whatsappOptInButton}
           </button>
         </form>
       ) : (
         <div className="panel-actions start" style={{ flexWrap: 'wrap' }}>
           {optIn.whatsappUrl && (
-            <a className="button primary" href={optIn.whatsappUrl} target="_blank" rel="noreferrer">
+            <a
+              className="button ss-wa-cta"
+              href={optIn.whatsappUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
               <Icon name="share" /> {m.secretSanta.guest.whatsappOpenBotButton}
             </a>
           )}
-          <button type="button" onClick={onRefresh}>
+          <button type="button" className="ss-wa-verify-btn" onClick={onRefresh}>
             {m.secretSanta.guest.whatsappCheckButton}
           </button>
         </div>
