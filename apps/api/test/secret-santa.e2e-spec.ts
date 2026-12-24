@@ -327,13 +327,28 @@ describe('Secret Santa / Papelzin (e2e)', () => {
     expect(notifyRes.body).toEqual({ sent: 1, queued: 0, skipped: 3 });
 
     // Caso "mãe + filho" (verificação global): ao informar um celular já verificado antes
-    // (mesmo em outro formato BR, sem 55 / com máscara), já ativa automaticamente sem nova msg!
+    // (mesmo em outro formato BR, sem 55 / com máscara), já ativa automaticamente E envia o link no WhatsApp!
+    wahaSendSpy.mockClear();
     const autoVerified = await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/opt-in`)
       .set('Authorization', `Bearer ${owner.token}`)
       .send({ whatsappPhone: '(15) 96666-5555' })
       .expect(201);
     expect(autoVerified.body.optedIn).toBe(true);
+    expect(wahaSendSpy).toHaveBeenCalledWith(
+      '5515966665555@c.us',
+      expect.stringContaining('foi vinculado(a) ao seu WhatsApp'),
+    );
+
+    // Chamar de novo com o mesmo telefone já ativo não duplica mensagem no WhatsApp
+    wahaSendSpy.mockClear();
+    const repeatAuto = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/opt-in`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ whatsappPhone: '15966665555' })
+      .expect(201);
+    expect(repeatAuto.body.optedIn).toBe(true);
+    expect(wahaSendSpy).not.toHaveBeenCalled();
 
     // Trocar o telefone do organizador para um número ainda não verificado limpa o opt-in antigo
     const unverifiedAgain = await http()
@@ -342,6 +357,31 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .send({ whatsappPhone: '15977776666' })
       .expect(201);
     expect(unverifiedAgain.body.optedIn).toBe(false);
+
+    // Atualizar o celular de um participante via painel do organizador para um número já verificado
+    // também auto-ativa e envia o link pessoal no WhatsApp!
+    wahaSendSpy.mockClear();
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}/participants/${carlosP.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ whatsappPhone: '(15) 96666-5555' })
+      .expect(200);
+    expect(wahaSendSpy).toHaveBeenCalledWith(
+      '5515966665555@c.us',
+      expect.stringContaining('foi vinculado(a) ao seu WhatsApp'),
+    );
+    // Limpar o celular (null) desativa o opt-in daquele participante
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}/participants/${carlosP.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ whatsappPhone: null })
+      .expect(200);
+    // Re-vincular Tio Carlos no número original dele via webhook (já verificado) para manter o estado do teste
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}/participants/${carlosP.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ whatsappPhone: '5515999991111' })
+      .expect(200);
 
     // 7. Todos preenchem a numeração da Havaiana (tentar sortear antes avisa missingGiftInfo)
     await http()

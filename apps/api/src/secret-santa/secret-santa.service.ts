@@ -416,6 +416,7 @@ export class SecretSantaService {
     }
 
     const created: SecretSantaParticipant[] = [];
+    const autoVerifiedIndices = new Set<number>();
     for (const item of items) {
       const rawToken = randomBytes(24).toString('base64url');
       const prefs = item.giftPreferences ?? null;
@@ -432,11 +433,17 @@ export class SecretSantaService {
         giftPreferences: prefs,
         giftInfoCompleted: isGiftInfoComplete(prefs, group.giftFields),
       });
-      await this.applyGlobalWhatsappVerification(createdParticipant, false);
+      if (await this.applyGlobalWhatsappVerification(createdParticipant, false)) {
+        autoVerifiedIndices.add(created.length);
+      }
       created.push(createdParticipant);
     }
 
     const saved = await this.participants.save(created);
+    await this.notifyAutoVerifiedWhatsapp(
+      group,
+      saved.filter((_, idx) => autoVerifiedIndices.has(idx)),
+    );
     return saved.map((p) =>
       ParticipantSummaryDto.from(p, { isOwner: true, currentUserId: userId }),
     );
@@ -453,10 +460,11 @@ export class SecretSantaService {
 
     if (dto.displayName !== undefined) participant.displayName = dto.displayName;
     if (dto.nickname !== undefined) participant.nickname = dto.nickname;
+    let newlyVerified = false;
     if (dto.contactEmail !== undefined) participant.contactEmail = dto.contactEmail;
     if (dto.whatsappPhone !== undefined && dto.whatsappPhone !== participant.whatsappPhone) {
       participant.whatsappPhone = dto.whatsappPhone;
-      await this.applyGlobalWhatsappVerification(participant, true);
+      newlyVerified = await this.applyGlobalWhatsappVerification(participant, true);
     }
     if (dto.giftPreferences !== undefined) {
       participant.giftPreferences = this.mergePreferences(
@@ -469,7 +477,7 @@ export class SecretSantaService {
       );
     }
 
-    const saved = await this.participants.save(participant);
+    const saved = await this.saveParticipantWithAutoWhatsapp(group, participant, newlyVerified);
     return ParticipantSummaryDto.from(saved, { isOwner: true, currentUserId: userId });
   }
 
@@ -958,16 +966,17 @@ export class SecretSantaService {
     participant.claimStatus = 'claimed';
     participant.accessTokenHash = sha256(guestToken);
     participant.accessTokenEncrypted = this.encryption.encrypt(guestToken);
+    let newlyVerified = false;
     if (dto.email) participant.contactEmail = dto.email;
     if (dto.whatsappPhone !== undefined && dto.whatsappPhone !== participant.whatsappPhone) {
       participant.whatsappPhone = dto.whatsappPhone;
-      await this.applyGlobalWhatsappVerification(participant, true);
+      newlyVerified = await this.applyGlobalWhatsappVerification(participant, true);
     }
     participant.pendingClaimUserId = null;
     participant.pendingClaimTokenHash = null;
     participant.pendingClaimEmail = null;
     participant.pendingClaimNote = null;
-    await this.participants.save(participant);
+    await this.saveParticipantWithAutoWhatsapp(group, participant, newlyVerified);
 
     return {
       participantId: participant.id,
@@ -1038,8 +1047,8 @@ export class SecretSantaService {
       giftPreferences: null,
       giftInfoCompleted: false,
     });
-    await this.applyGlobalWhatsappVerification(draft, false);
-    const created = await this.participants.save(draft);
+    const newlyVerified = await this.applyGlobalWhatsappVerification(draft, false);
+    const created = await this.saveParticipantWithAutoWhatsapp(group, draft, newlyVerified);
 
     return {
       participantId: created.id,
@@ -1187,14 +1196,15 @@ export class SecretSantaService {
     const participant = await this.requireUnlockedGuest(token, pinSessionToken);
     const group = await this.findGroupOrThrow(participant.groupId);
 
+    let newlyVerified = false;
     participant.contactEmail = dto.email;
     if (dto.whatsappPhone !== undefined && dto.whatsappPhone !== participant.whatsappPhone) {
       participant.whatsappPhone = dto.whatsappPhone;
-      await this.applyGlobalWhatsappVerification(participant, true);
+      newlyVerified = await this.applyGlobalWhatsappVerification(participant, true);
     } else if (participant.whatsappPhone && !participant.whatsappOptInAt) {
-      await this.applyGlobalWhatsappVerification(participant, false);
+      newlyVerified = await this.applyGlobalWhatsappVerification(participant, false);
     }
-    await this.participants.save(participant);
+    await this.saveParticipantWithAutoWhatsapp(group, participant, newlyVerified);
 
     const existingUser = await this.users.findByEmail(dto.email);
     const accountExists = Boolean(existingUser && existingUser.isActive);
@@ -1295,11 +1305,8 @@ export class SecretSantaService {
       changed = true;
     }
     const autoVerified = await this.applyGlobalWhatsappVerification(participant, phoneChanged);
-    if (autoVerified || phoneChanged) {
-      changed = true;
-    }
-    if (changed) {
-      await this.participants.save(participant);
+    if (changed || autoVerified || phoneChanged) {
+      await this.saveParticipantWithAutoWhatsapp(group, participant, autoVerified);
     }
 
     const prompt = this.waha.buildOptInPrompt(participant.whatsappOptInCode, group.name);
@@ -1519,9 +1526,12 @@ export class SecretSantaService {
 
     const contact = await this.whatsappContacts.findOne({ where: { phoneKey: key } });
     if (contact) {
+      const alreadyActiveHere = Boolean(
+        participant.whatsappOptInAt && participant.whatsappChatId === contact.chatId,
+      );
       participant.whatsappChatId = contact.chatId;
       participant.whatsappOptInAt = participant.whatsappOptInAt ?? new Date();
-      return true;
+      return !alreadyActiveHere;
     }
 
     if (phoneChanged) {
@@ -1531,16 +1541,49 @@ export class SecretSantaService {
     return false;
   }
 
+  /** Salva o participante e dispara o link no WhatsApp quando auto-verificado por número global. */
+  private async saveParticipantWithAutoWhatsapp(
+    group: SecretSantaGroup,
+    participant: SecretSantaParticipant,
+    newlyVerified: boolean,
+  ): Promise<SecretSantaParticipant> {
+    const saved = await this.participants.save(participant);
+    if (newlyVerified) {
+      await this.notifyAutoVerifiedWhatsapp(group, [saved]);
+    }
+    return saved;
+  }
+
+  /**
+   * Quando um número JÁ verificado globalmente é preenchido em um novo participante (ex.: mãe
+   * cadastrando o filho), envia a confirmação + link pessoal desse participante no WhatsApp.
+   */
+  private async notifyAutoVerifiedWhatsapp(
+    group: SecretSantaGroup,
+    participants: SecretSantaParticipant[],
+  ): Promise<void> {
+    if (!this.waha.isEnabled() || participants.length === 0) return;
+    const messages = participants.map((p) => ({
+      chatId: p.whatsappChatId!,
+      text:
+        `✅ *${p.displayName}* foi vinculado(a) ao seu WhatsApp no sorteio "${group.name}"!\n\n` +
+        `Como este número já estava verificado no Papelzin, você vai receber os avisos do sorteio e perguntas anônimas por aqui automaticamente. 🎁\n\n` +
+        `Acesso de ${p.displayName}: ${this.participantAccessUrl(group, p)}`,
+    }));
+    await this.waha.sendBatch(messages);
+  }
+
   private async applyPreferences(
     group: SecretSantaGroup,
     participant: SecretSantaParticipant,
     dto: UpdateMyPreferencesDto,
   ): Promise<MyParticipantDto> {
+    let newlyVerified = false;
     if (dto.displayName !== undefined) participant.displayName = dto.displayName;
     if (dto.nickname !== undefined) participant.nickname = dto.nickname;
     if (dto.whatsappPhone !== undefined && dto.whatsappPhone !== participant.whatsappPhone) {
       participant.whatsappPhone = dto.whatsappPhone;
-      await this.applyGlobalWhatsappVerification(participant, true);
+      newlyVerified = await this.applyGlobalWhatsappVerification(participant, true);
     }
     participant.giftPreferences = this.mergePreferences(
       participant.giftPreferences,
@@ -1551,7 +1594,7 @@ export class SecretSantaService {
       group.giftFields,
     );
 
-    const saved = await this.participants.save(participant);
+    const saved = await this.saveParticipantWithAutoWhatsapp(group, participant, newlyVerified);
     const assignedTo = saved.assignedToId
       ? await this.participants.findOne({ where: { id: saved.assignedToId } })
       : null;
