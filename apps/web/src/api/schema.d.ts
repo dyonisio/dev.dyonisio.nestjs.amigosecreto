@@ -1658,6 +1658,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/secret-santa/groups/{id}/whatsapp/resend-draw-pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resend the drawn Secret Santa result via WhatsApp only to opted-in participants who have not received it yet (organizer only) */
+        post: operations["SecretSantaController_resendPendingDrawWhatsapp_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/secret-santa/admin/whatsapp/test": {
         parameters: {
             query?: never;
@@ -2941,6 +2958,13 @@ export interface components {
             whatsappOptedIn: boolean;
             /** Format: date-time */
             whatsappOptInAt: string | null;
+            /** @description True when the draw result WhatsApp message was successfully delivered (visible only to organizer) */
+            drawWhatsappSent: boolean;
+            /**
+             * Format: date-time
+             * @description Delivery timestamp for the draw WhatsApp message (visible only to organizer)
+             */
+            drawWhatsappSentAt: string | null;
             /** @description Visible only to group organizer */
             pendingClaimNote: string | null;
             /** @description Visible only to group organizer */
@@ -8531,6 +8555,66 @@ export interface operations {
                 };
             };
             /** @description Group or participant not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SecretSantaController_resendPendingDrawWhatsapp_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language for error messages */
+                "Accept-Language"?: "en" | "pt-BR";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsappNotifyResultDto"];
+                };
+            };
+            /** @description Group not drawn or WhatsApp bot disabled */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Missing, invalid or expired token, or the session was ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Organizer only */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Group not found */
             404: {
                 headers: {
                     [name: string]: unknown;

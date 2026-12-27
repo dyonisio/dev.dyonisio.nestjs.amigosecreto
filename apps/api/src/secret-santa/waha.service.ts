@@ -30,7 +30,10 @@ export interface WahaOptInPrompt {
 export class WahaService implements OnModuleDestroy {
   private readonly logger = new Logger(WahaService.name);
   private sqsQueue: SqsWhatsappQueue | null | undefined;
-  private readonly localQueue: WhatsappMessageItem[] = [];
+  private readonly localQueue: Array<{
+    item: WhatsappMessageItem;
+    onDelivered?: (item: WhatsappMessageItem) => Promise<void>;
+  }> = [];
   private localTimer: ReturnType<typeof setTimeout> | null = null;
   private localProcessing = false;
 
@@ -250,12 +253,16 @@ export class WahaService implements OnModuleDestroy {
    * Envia 1 mensagem na hora ou enfileira lotes (2+ destinatários) com espaçamento aleatório
    * de 20s a 60s entre cada envio para proteger o número contra bloqueio.
    */
-  async sendBatch(items: WhatsappMessageItem[]): Promise<WhatsappBatchResult> {
+  async sendBatch(
+    items: WhatsappMessageItem[],
+    onDelivered?: (item: WhatsappMessageItem) => Promise<void>,
+  ): Promise<WhatsappBatchResult> {
     if (items.length === 0) return { sent: 0, queued: 0, failed: 0 };
     if (!this.isEnabled()) return { sent: 0, queued: 0, failed: items.length };
 
     if (items.length === 1) {
       const ok = await this.sendText(items[0].chatId, items[0].text);
+      if (ok && onDelivered) await onDelivered(items[0]);
       return { sent: ok ? 1 : 0, queued: 0, failed: ok ? 0 : 1 };
     }
 
@@ -276,19 +283,26 @@ export class WahaService implements OnModuleDestroy {
       let failed = 0;
       for (const item of items) {
         const ok = await this.sendText(item.chatId, item.text);
-        if (ok) sent++;
-        else failed++;
+        if (ok) {
+          sent++;
+          if (onDelivered) await onDelivered(item);
+        } else {
+          failed++;
+        }
       }
       return { sent, queued: 0, failed };
     }
 
-    this.enqueueLocalPaced(items);
+    this.enqueueLocalPaced(items, onDelivered);
     return { sent: 0, queued: items.length, failed: 0 };
   }
 
   /** Fila local em memória (para dev/VPS sem SQS): envia 1 por vez aguardando 20–60s. */
-  private enqueueLocalPaced(items: WhatsappMessageItem[]): void {
-    this.localQueue.push(...items);
+  private enqueueLocalPaced(
+    items: WhatsappMessageItem[],
+    onDelivered?: (item: WhatsappMessageItem) => Promise<void>,
+  ): void {
+    this.localQueue.push(...items.map((item) => ({ item, onDelivered })));
     if (!this.localProcessing && !this.localTimer) {
       void this.drainLocalQueue();
     }
@@ -298,7 +312,10 @@ export class WahaService implements OnModuleDestroy {
     this.localProcessing = true;
     const next = this.localQueue.shift();
     if (next) {
-      await this.sendText(next.chatId, next.text);
+      const ok = await this.sendText(next.item.chatId, next.item.text);
+      if (ok && next.onDelivered) {
+        await next.onDelivered(next.item).catch(() => undefined);
+      }
     }
     this.localProcessing = false;
 

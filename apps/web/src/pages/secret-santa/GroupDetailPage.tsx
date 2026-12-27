@@ -70,6 +70,7 @@ export function GroupDetailPage() {
   const [waBroadcastMsg, setWaBroadcastMsg] = useState('');
   const [resentDrawIds, setResentDrawIds] = useState<string[]>([]);
   const [resendingDrawId, setResendingDrawId] = useState<string | null>(null);
+  const [confirmResendPending, setConfirmResendPending] = useState(false);
 
   // Grupos familiares
   const [editingFamilyId, setEditingFamilyId] = useState<string | null>(null);
@@ -532,6 +533,7 @@ export function GroupDetailPage() {
       {activeTab === 'questions' && group.myParticipant && group.status !== 'open' && (
         <AnonymousQuestionsPanel
           revealed={group.myParticipant.revealed}
+          assignedTargetName={group.myParticipant.assignedTo?.displayName ?? null}
           questions={questionsQuery.data ?? { sent: [], received: [] }}
           onAsk={async (question) => {
             const { error } = await api.POST('/api/v1/secret-santa/groups/{id}/questions', {
@@ -778,6 +780,19 @@ export function GroupDetailPage() {
                     })}
                   </span>
                 )}
+                {group.isOwner &&
+                  group.status !== 'open' &&
+                  group.participants.some((p) => p.whatsappOptedIn) && (
+                    <span>
+                      {f(m.secretSanta.manage.drawWhatsappSentCount, {
+                        done: String(
+                          group.participants.filter((p) => p.whatsappOptedIn && p.drawWhatsappSent)
+                            .length,
+                        ),
+                        total: String(group.participants.filter((p) => p.whatsappOptedIn).length),
+                      })}
+                    </span>
+                  )}
                 {group.status !== 'open' && (
                   <>
                     <span>
@@ -796,6 +811,28 @@ export function GroupDetailPage() {
                 )}
               </div>
             </div>
+
+            {group.isOwner &&
+              group.status !== 'open' &&
+              group.whatsappBotEnabled &&
+              group.participants.some((p) => p.whatsappOptedIn && !p.drawWhatsappSent) && (
+                <div className="panel-actions start" style={{ marginBottom: 14 }}>
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={action.busy}
+                    onClick={() => setConfirmResendPending(true)}
+                  >
+                    <Icon name="share" />{' '}
+                    {f(m.secretSanta.manage.resendPendingDrawButton, {
+                      n: String(
+                        group.participants.filter((p) => p.whatsappOptedIn && !p.drawWhatsappSent)
+                          .length,
+                      ),
+                    })}
+                  </button>
+                </div>
+              )}
 
             <ul className="rows">
               {group.participants.map((p) => (
@@ -836,6 +873,13 @@ export function GroupDetailPage() {
                         p.whatsappPhone && (
                           <Badge tone="warning">{m.secretSanta.manage.whatsappPendingBadge}</Badge>
                         )
+                      )}
+                      {group.isOwner && group.status !== 'open' && p.whatsappOptedIn && (
+                        <Badge tone={p.drawWhatsappSent ? 'success' : 'warning'}>
+                          {p.drawWhatsappSent
+                            ? `✓ ${m.secretSanta.manage.drawWhatsappSentBadge}`
+                            : m.secretSanta.manage.drawWhatsappPendingBadge}
+                        </Badge>
                       )}
                       {group.status !== 'open' && (
                         <Badge tone={p.revealed ? 'success' : 'neutral'}>
@@ -886,6 +930,7 @@ export function GroupDetailPage() {
                                       name: p.displayName,
                                     }),
                                   );
+                                  groupQuery.reload();
                                 } else {
                                   setNotice(
                                     f(m.secretSanta.manage.resendDrawWhatsappFailed, {
@@ -1549,6 +1594,74 @@ export function GroupDetailPage() {
           onClose={() => setConfirmRedraw(false)}
         />
       )}
+
+      {confirmResendPending &&
+        (() => {
+          const pending = group.participants.filter(
+            (p) => p.whatsappOptedIn && !p.drawWhatsappSent,
+          );
+          return (
+            <Modal
+              title={f(m.secretSanta.manage.resendPendingDrawTitle, { n: String(pending.length) })}
+              onClose={() => setConfirmResendPending(false)}
+            >
+              <p className="muted">{m.secretSanta.manage.resendPendingDrawText}</p>
+              {pending.length > 0 && (
+                <div style={{ margin: '12px 0' }}>
+                  <strong>{m.secretSanta.manage.resendPendingDrawListLabel}</strong>
+                  <div className="ss-badges" style={{ marginTop: 8 }}>
+                    {pending.map((p) => (
+                      <Badge key={p.id} tone="warning">
+                        {p.displayName}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <FormError error={action.error as ApiError | null} />
+              <div className="panel-actions">
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => setConfirmResendPending(false)}
+                >
+                  {m.common.cancel}
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={action.busy || pending.length === 0}
+                  onClick={() => {
+                    setNotice(null);
+                    void action.run(async () => {
+                      const { data, error } = await api.POST(
+                        '/api/v1/secret-santa/groups/{id}/whatsapp/resend-draw-pending',
+                        { params: { path: { id: group.id } } },
+                      );
+                      if (error || !data) throw error;
+                      setConfirmResendPending(false);
+                      setNotice(
+                        data.queued > 0
+                          ? f(m.secretSanta.manage.resendPendingDrawQueued, {
+                              queued: String(data.queued),
+                            })
+                          : data.sent > 0
+                            ? f(m.secretSanta.manage.resendPendingDrawSent, {
+                                sent: String(data.sent),
+                              })
+                            : m.secretSanta.manage.resendPendingDrawNone,
+                      );
+                      groupQuery.reload();
+                    });
+                  }}
+                >
+                  <Icon name="share" />{' '}
+                  {f(m.secretSanta.manage.resendPendingDrawConfirm, { n: String(pending.length) })}
+                </button>
+              </div>
+            </Modal>
+          );
+        })()}
 
       {confirmDelete && (
         <ConfirmDialog

@@ -120,4 +120,52 @@ describe('whatsapp-queue & whatsapp-worker', () => {
       { itemIdentifier: 'broken-no-attr' },
     ]);
   });
+
+  it('invoca onDelivered quando a mensagem é entregue e não trava a fila se onDelivered falhar', async () => {
+    const sendText = jest.fn().mockResolvedValue(true);
+    const enqueue = jest.fn().mockResolvedValue(undefined);
+    const onDelivered = jest
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('db offline'));
+    const logger = {
+      log: jest.fn(),
+      warn: jest.fn(),
+      error: jest.fn(),
+    } as unknown as LoggerService;
+
+    const result = await processWhatsappRecords(
+      [
+        makeRecord(
+          'ok-1',
+          JSON.stringify({
+            items: [
+              { chatId: '1@c.us', text: 'A', drawParticipantId: 'p1' },
+              { chatId: '2@c.us', text: 'B', drawParticipantId: 'p2' },
+            ],
+          }),
+        ),
+        makeRecord(
+          'ok-2',
+          JSON.stringify({
+            items: [{ chatId: '3@c.us', text: 'C', drawParticipantId: 'p3' }],
+          }),
+        ),
+      ],
+      { sendText, batchDelayRange: { minSeconds: 20, maxSeconds: 20 } },
+      { enqueue },
+      logger,
+      onDelivered,
+    );
+
+    expect(result.batchItemFailures).toEqual([]);
+    expect(onDelivered).toHaveBeenCalledTimes(2);
+    expect(onDelivered).toHaveBeenNthCalledWith(1, {
+      chatId: '1@c.us',
+      text: 'A',
+      drawParticipantId: 'p1',
+    });
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('db offline'));
+  });
 });

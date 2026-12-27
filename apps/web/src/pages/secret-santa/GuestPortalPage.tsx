@@ -447,6 +447,7 @@ export function GuestPortalPage() {
                       <div id="perguntas-anonimas">
                         <AnonymousQuestionsPanel
                           revealed={portal.participant.revealed}
+                          assignedTargetName={portal.participant.assignedTo?.displayName ?? null}
                           questions={questionsQuery.data ?? { sent: [], received: [] }}
                           onAsk={async (question) => {
                             const { error } = await api.POST(

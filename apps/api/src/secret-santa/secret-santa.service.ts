@@ -80,6 +80,7 @@ import {
   extractSenderPhoneFromWahaPayload,
 } from './whatsapp/phone-normalizer';
 import { buildDrawnWhatsappMessage } from './whatsapp/whatsapp-messages';
+import type { WhatsappMessageItem } from './whatsapp/whatsapp-queue';
 
 interface GuestPinPayload {
   sub: string;
@@ -802,11 +803,13 @@ export class SecretSantaService {
             assignedToId,
             revealedAt: null,
             giftBought: false,
+            drawWhatsappSentAt: null,
           },
         );
         participant.assignedToId = assignedToId;
         participant.revealedAt = null;
         participant.giftBought = false;
+        participant.drawWhatsappSentAt = null;
       }
       await manager.update(SecretSantaGroup, { id: group.id }, { status: 'drawn', drawnAt: now });
     });
@@ -1568,7 +1571,56 @@ export class SecretSantaService {
       revealUrl,
     });
     const sent = await this.waha.sendText(participant.whatsappChatId, msg);
+    if (sent) {
+      await this.participants.update({ id: participant.id }, { drawWhatsappSentAt: new Date() });
+    }
     return { sent, chatId: participant.whatsappChatId };
+  }
+
+  /**
+   * Reenvia o resultado do sorteio pelo WhatsApp APENAS para participantes com WhatsApp ativo
+   * que ainda não têm entrega confirmada (`drawWhatsappSentAt === null`).
+   * 1 pessoa sai na hora; 2+ entram na fila anti-bloqueio (20–60s).
+   */
+  async resendPendingDrawWhatsapp(
+    groupId: string,
+    userId: string,
+  ): Promise<WhatsappNotifyResultDto> {
+    const group = await this.requireOwner(groupId, userId);
+    if (group.status === 'open') {
+      throw new BadRequestException(i18nKey('secretSanta.groupNotDrawn'));
+    }
+    if (!this.waha.isEnabled()) {
+      throw new BadRequestException(i18nKey('secretSanta.whatsappBotDisabled'));
+    }
+
+    const participants = await this.participants.find({ where: { groupId } });
+    const byId = new Map(participants.map((p) => [p.id, p]));
+    const batch: WhatsappMessageItem[] = [];
+    let skipped = 0;
+
+    for (const p of participants) {
+      if (p.drawWhatsappSentAt) continue;
+      if (!p.whatsappOptInAt || !p.whatsappChatId || !p.assignedToId) {
+        skipped++;
+        continue;
+      }
+      const target = byId.get(p.assignedToId) ?? null;
+      const msg = buildDrawnWhatsappMessage({
+        groupName: group.name,
+        giverName: p.displayName,
+        target,
+        revealUrl: this.participantAccessUrl(group, p),
+      });
+      batch.push({ chatId: p.whatsappChatId, text: msg, drawParticipantId: p.id });
+    }
+
+    const result = await this.waha.sendBatch(batch, this.markDrawWhatsappDelivered);
+    return {
+      sent: result.sent,
+      queued: result.queued,
+      skipped: skipped + result.failed,
+    };
   }
 
   /**
@@ -1821,12 +1873,20 @@ export class SecretSantaService {
     return SecretSantaQuestionDto.from(saved, 'received');
   }
 
+  private readonly markDrawWhatsappDelivered = async (item: WhatsappMessageItem): Promise<void> => {
+    if (!item.drawParticipantId) return;
+    await this.participants.update(
+      { id: item.drawParticipantId },
+      { drawWhatsappSentAt: new Date() },
+    );
+  };
+
   private async notifyParticipantsDrawn(
     group: SecretSantaGroup,
     participants: SecretSantaParticipant[],
   ): Promise<void> {
     const byId = new Map(participants.map((p) => [p.id, p]));
-    const whatsappBatch: Array<{ chatId: string; text: string }> = [];
+    const whatsappBatch: WhatsappMessageItem[] = [];
     for (const p of participants) {
       const revealUrl = this.participantAccessUrl(group, p);
       const recipient = await this.resolveNotificationRecipient(p);
@@ -1845,11 +1905,11 @@ export class SecretSantaService {
           target,
           revealUrl,
         });
-        whatsappBatch.push({ chatId: p.whatsappChatId, text: msg });
+        whatsappBatch.push({ chatId: p.whatsappChatId, text: msg, drawParticipantId: p.id });
       }
     }
     if (whatsappBatch.length > 0) {
-      await this.waha.sendBatch(whatsappBatch);
+      await this.waha.sendBatch(whatsappBatch, this.markDrawWhatsappDelivered);
     }
   }
 
@@ -1877,7 +1937,7 @@ export class SecretSantaService {
       const title = isAnswer
         ? `💬 *Seu amigo secreto respondeu em "${group.name}"!*`
         : `❓ *Nova pergunta anônima em "${group.name}"!*`;
-      const msg = `${title}\n\n"${message}"\n\nAcesse seu papelzin:\n${groupUrl}`;
+      const msg = `${title}\nOi, ${participant.displayName}!\n\n"${message}"\n\nAcesse seu papelzin:\n${groupUrl}`;
       await this.waha.sendText(participant.whatsappChatId, msg);
     }
   }
@@ -1909,7 +1969,7 @@ export class SecretSantaService {
   private async resetDrawState(groupId: string): Promise<void> {
     await this.participants.update(
       { groupId },
-      { assignedToId: null, revealedAt: null, giftBought: false },
+      { assignedToId: null, revealedAt: null, giftBought: false, drawWhatsappSentAt: null },
     );
   }
 

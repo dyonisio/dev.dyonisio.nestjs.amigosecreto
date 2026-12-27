@@ -722,11 +722,13 @@ export function RevealCard({
  */
 export function AnonymousQuestionsPanel({
   revealed,
+  assignedTargetName,
   questions,
   onAsk,
   onAnswer,
 }: {
   revealed: boolean;
+  assignedTargetName?: string | null;
   questions: QuestionsList;
   onAsk: (question: string) => Promise<void>;
   onAnswer: (questionId: string, answer: string) => Promise<void>;
@@ -834,8 +836,16 @@ export function AnonymousQuestionsPanel({
         <section className="card">
           <div className="card-head">
             <div>
-              <h2>{m.secretSanta.questions.askTitle}</h2>
-              <p className="muted">{m.secretSanta.questions.askHelp}</p>
+              <h2>
+                {revealed && assignedTargetName
+                  ? f(m.secretSanta.questions.askTitleNamed, { name: assignedTargetName })
+                  : m.secretSanta.questions.askTitle}
+              </h2>
+              <p className="muted">
+                {revealed && assignedTargetName
+                  ? f(m.secretSanta.questions.askHelpNamed, { name: assignedTargetName })
+                  : m.secretSanta.questions.askHelp}
+              </p>
             </div>
             <Badge tone={questions.sent.length > 0 ? 'neutral' : 'neutral'}>
               {f(m.secretSanta.questions.sentCount, { n: String(questions.sent.length) })}
@@ -858,7 +868,10 @@ export function AnonymousQuestionsPanel({
               <FormError error={askAction.error} />
               {sentNotice && <SuccessAlert>{m.secretSanta.questions.sentSuccess}</SuccessAlert>}
               <button type="submit" disabled={askAction.busy || !questionText.trim()}>
-                <Icon name="message" /> {m.secretSanta.questions.askButton}
+                <Icon name="message" />{' '}
+                {assignedTargetName
+                  ? f(m.secretSanta.questions.askButtonNamed, { name: assignedTargetName })
+                  : m.secretSanta.questions.askButton}
               </button>
             </form>
           )}

@@ -68,6 +68,10 @@ export class SecretSantaParticipant {
   @Column({ type: Date, nullable: true })
   whatsappOptInAt: Date | null;
 
+  /** Momento em que o resultado do sorteio foi entregue com sucesso via WhatsApp. */
+  @Column({ type: Date, nullable: true })
+  drawWhatsappSentAt: Date | null;
+
   @Column({ type: 'varchar', length: 24, default: 'unclaimed' })
   claimStatus: ClaimStatus;
 

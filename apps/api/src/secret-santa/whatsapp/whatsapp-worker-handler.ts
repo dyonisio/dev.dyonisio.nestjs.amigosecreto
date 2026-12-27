@@ -6,6 +6,7 @@ import { INestApplicationContext, Logger as NestLogger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { Handler, SQSBatchResponse, SQSEvent } from 'aws-lambda';
 import { Logger } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
 import { WahaService } from '../waha.service';
 import { processWhatsappRecords } from './whatsapp-worker';
 import { WhatsappWorkerModule } from './whatsapp-worker.module';
@@ -27,9 +28,22 @@ export const handler: Handler<SQSEvent, SQSBatchResponse> = async (event) => {
   });
   const context = await app;
   const waha = context.get(WahaService);
+  const dataSource = context.get(DataSource);
   const queue = waha.getSqsQueue();
   if (!queue) {
     throw new Error('WAHA_QUEUE_URL não configurada para o whatsappWorker');
   }
-  return processWhatsappRecords(event.Records, waha, queue, new NestLogger('WhatsappWorker'));
+  return processWhatsappRecords(
+    event.Records,
+    waha,
+    queue,
+    new NestLogger('WhatsappWorker'),
+    async (item) => {
+      if (!item.drawParticipantId) return;
+      await dataSource.query(
+        'UPDATE "secret_santa_participants" SET "drawWhatsappSentAt" = $1 WHERE "id" = $2',
+        [new Date(), item.drawParticipantId],
+      );
+    },
+  );
 };

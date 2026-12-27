@@ -180,8 +180,8 @@ functions:
   # Consome a fila de WhatsApp em lote: envia 1 mensagem e agenda a próxima em 20–60s
   whatsappWorker:
     handler: dist/secret-santa/whatsapp/whatsapp-worker-handler.handler
-    memorySize: 256
-    timeout: 30
+    memorySize: 512
+    timeout: 60
     events:
       - sqs:
           arn: !GetAtt WhatsappQueue.Arn
@@ -270,7 +270,7 @@ resources:
       Type: AWS::SQS::Queue
       Properties:
         QueueName: ${self:service}-${sls:stage}-whatsapp
-        VisibilityTimeout: 180
+        VisibilityTimeout: 360
         RedrivePolicy:
           deadLetterTargetArn: !GetAtt WhatsappDeadLetterQueue.Arn
           maxReceiveCount: 3

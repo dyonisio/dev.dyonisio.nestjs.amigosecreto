@@ -139,6 +139,19 @@ export class ParticipantSummaryDto {
   @ApiProperty({ nullable: true, type: Date })
   whatsappOptInAt: Date | null;
 
+  @ApiProperty({
+    description:
+      'True when the draw result WhatsApp message was successfully delivered (visible only to organizer)',
+  })
+  drawWhatsappSent: boolean;
+
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description: 'Delivery timestamp for the draw WhatsApp message (visible only to organizer)',
+  })
+  drawWhatsappSentAt: Date | null;
+
   @ApiProperty({ nullable: true, type: String, description: 'Visible only to group organizer' })
   pendingClaimNote: string | null;
 
@@ -175,6 +188,8 @@ export class ParticipantSummaryDto {
       whatsappPhone: options.isOwner ? p.whatsappPhone : null,
       whatsappOptedIn: Boolean(p.whatsappOptInAt && p.whatsappChatId),
       whatsappOptInAt: p.whatsappOptInAt,
+      drawWhatsappSent: options.isOwner ? Boolean(p.drawWhatsappSentAt) : false,
+      drawWhatsappSentAt: options.isOwner ? p.drawWhatsappSentAt : null,
       pendingClaimNote: options.isOwner ? p.pendingClaimNote : null,
       pendingClaimEmail: options.isOwner ? p.pendingClaimEmail : null,
       giftPreferences: options.isOwner ? GiftPreferencesResponseDto.from(p.giftPreferences) : null,

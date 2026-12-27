@@ -811,6 +811,20 @@ const en = {
       resendDrawWhatsappSentBadge: 'Resent',
       resendDrawWhatsappSuccess: 'Draw result resent via WhatsApp to {name}!',
       resendDrawWhatsappFailed: 'WAHA could not deliver to {name} ({chatId}). Check WAHA logs.',
+      drawWhatsappSentBadge: 'Draw sent',
+      drawWhatsappPendingBadge: 'Draw not sent',
+      drawWhatsappSentCount: 'Draw WhatsApp: {done}/{total}',
+      resendPendingDrawButton: 'Resend draw to remaining ({n})',
+      resendPendingDrawTitle: 'Resend draw via WhatsApp to the remaining {n}?',
+      resendPendingDrawText:
+        'Only participants with active WhatsApp who have not received the draw message yet will be notified (with a 20–60s anti-ban queue if 2 or more).',
+      resendPendingDrawListLabel: 'Who will receive it:',
+      resendPendingDrawConfirm: 'Yes, send to remaining ({n})',
+      resendPendingDrawSent: 'Draw sent immediately to {sent} remaining participant(s)!',
+      resendPendingDrawQueued:
+        'Draw queued for {queued} remaining participant(s) (20–60s anti-ban interval between each).',
+      resendPendingDrawNone:
+        'All opted-in participants have already received the draw on WhatsApp.',
       adminTestWaTitle: 'WhatsApp bot test (Admin)',
       adminTestWaHelp:
         'Send a direct test message (typing indicator + linkPreview disabled) to any number.',
@@ -823,9 +837,13 @@ const en = {
     questions: {
       title: 'Anonymous questions',
       askTitle: 'Ask your secret friend anonymously',
+      askTitleNamed: 'Ask {name} anonymously',
       askHelp: 'They will NOT know who sent the question.',
+      askHelpNamed:
+        'This goes to {name} (who you drew) without showing your name. To reply to whoever drew you, use the card above.',
       askPlaceholder: 'e.g. Do you prefer plain or patterned Havaianas?',
       askButton: 'Send anonymous question',
+      askButtonNamed: 'Send question to {name}',
       askBeforeReveal: 'Open your slip first to ask your secret friend.',
       sentEmpty: 'You haven’t asked any questions yet.',
       receivedTitle: 'Anonymous questions you received',
@@ -1759,6 +1777,19 @@ const ptBR: Dict = {
       resendDrawWhatsappSuccess: 'Resultado do sorteio reenviado no WhatsApp para {name}!',
       resendDrawWhatsappFailed:
         'O WAHA não conseguiu entregar para {name} ({chatId}). Confira os logs do WAHA.',
+      drawWhatsappSentBadge: 'Sorteio enviado',
+      drawWhatsappPendingBadge: 'Sorteio não enviado',
+      drawWhatsappSentCount: 'Zap do sorteio: {done}/{total}',
+      resendPendingDrawButton: 'Reenviar sorteio para os {n} restante(s)',
+      resendPendingDrawTitle: 'Quer reenviar o sorteio para os {n} restante(s)?',
+      resendPendingDrawText:
+        'Envia apenas para quem tem WhatsApp ativo e ainda não recebeu o resultado do sorteio (com intervalo anti-bloqueio de 20–60s se houver 2 ou mais).',
+      resendPendingDrawListLabel: 'Quem vai receber:',
+      resendPendingDrawConfirm: 'Sim, enviar para os {n} restante(s)',
+      resendPendingDrawSent: 'Sorteio enviado na hora para {sent} participante(s) restante(s)!',
+      resendPendingDrawQueued:
+        'Sorteio colocado na fila anti-bloqueio para os {queued} restante(s) (intervalo de 20–60s entre cada).',
+      resendPendingDrawNone: 'Todos os participantes com WhatsApp ativo já receberam o sorteio.',
       adminTestWaTitle: 'Teste do bot WhatsApp (Admin)',
       adminTestWaHelp:
         'Dispara uma mensagem de teste na hora (com "digitando..." e sem link preview) para qualquer número.',
@@ -1771,9 +1802,13 @@ const ptBR: Dict = {
     questions: {
       title: 'Perguntas anônimas',
       askTitle: 'Pergunte anonimamente para quem você tirou',
+      askTitleNamed: 'Perguntar anonimamente para {name}',
       askHelp: 'A pessoa NÃO saberá quem enviou a pergunta.',
+      askHelpNamed:
+        'Esta caixa envia pergunta para {name} (quem você tirou) sem mostrar seu nome. Para responder quem tirou você, use o cartão acima.',
       askPlaceholder: 'Ex.: Você prefere Havaiana lisa ou estampada?',
       askButton: 'Enviar pergunta anônima',
+      askButtonNamed: 'Enviar pergunta para {name}',
       askBeforeReveal: 'Abra seu papelzin primeiro para enviar perguntas ao seu amigo secreto.',
       sentEmpty: 'Você ainda não enviou nenhuma pergunta.',
       receivedTitle: 'Perguntas anônimas que você recebeu',

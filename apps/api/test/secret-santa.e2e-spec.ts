@@ -1118,14 +1118,19 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .expect(201);
     expect(openNotify.body).toEqual({ sent: 3, queued: 0, skipped: 1 });
 
-    // Reenvio individual antes do sorteio -> 400
+    // Reenvio individual e em lote antes do sorteio -> 400
     await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}/whatsapp/resend-draw`)
       .set('Authorization', `Bearer ${owner.token}`)
       .expect(400);
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/resend-draw-pending`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(400);
 
-    // Sorteia -> envia WhatsApp automático para os 4 confirmados; não pode sortear 2x, nem remover participante, nem self-join
+    // Sorteia simulando 1 falha pontual -> 3 ficam com drawWhatsappSent=true e 1 pendente!
     sendSpy.mockClear();
+    sendSpy.mockResolvedValueOnce(false);
     await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/draw`)
       .set('Authorization', `Bearer ${owner.token}`)
@@ -1141,6 +1146,33 @@ describe('Secret Santa / Papelzin (e2e)', () => {
     const msgForConvidadoA = drawnTexts.find((t) => t.includes('🎁 *Convidado A Edit*'));
     expect(msgForConvidadoA).toContain('Gosto de livros');
     expect(msgForConvidadoA).toContain('apenas uma sugestão');
+
+    const afterDrawDetail = await http()
+      .get(`/api/v1/secret-santa/groups/${groupId}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    const sentCount = (
+      afterDrawDetail.body.participants as Array<{ drawWhatsappSent: boolean }>
+    ).filter((p) => p.drawWhatsappSent).length;
+    expect(sentCount).toBe(3);
+
+    // Reenvio em lote envia SOMENTE para o 1 participante que ainda não recebeu!
+    sendSpy.mockClear();
+    const resendPending = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/resend-draw-pending`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+    expect(resendPending.body).toEqual({ sent: 1, queued: 0, skipped: 0 });
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+
+    // Sem mais pendentes -> resend-draw-pending retorna tudo zerado
+    sendSpy.mockClear();
+    const resendPendingAgain = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/resend-draw-pending`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+    expect(resendPendingAgain.body).toEqual({ sent: 0, queued: 0, skipped: 0 });
+    expect(sendSpy).toHaveBeenCalledTimes(0);
 
     // Reenvio individual instantâneo do resultado pelo organizador (sem vazar quem tirou no body!)
     sendSpy.mockClear();
@@ -1219,6 +1251,7 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .expect(201);
     expect(guestAnswer.body.answer).toBe('Qualquer ficção científica!');
     expect(sendSpy).toHaveBeenCalledTimes(2);
+    expect(sendSpy.mock.calls[0][1]).toContain('Oi, Convidado A Edit!');
 
     // Participante sem WhatsApp ativo -> resend-draw retorna 400
     await http()
@@ -1235,7 +1268,7 @@ describe('Secret Santa / Papelzin (e2e)', () => {
     secretSpy.mockRestore();
     sendSpy.mockRestore();
 
-    // Bot WhatsApp desligado -> notify e resend-draw retornam 400
+    // Bot WhatsApp desligado -> notify, resend-draw e resend-draw-pending retornam 400
     await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/notify`)
       .set('Authorization', `Bearer ${owner.token}`)
@@ -1243,6 +1276,10 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .expect(400);
     await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}/whatsapp/resend-draw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(400);
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/resend-draw-pending`)
       .set('Authorization', `Bearer ${owner.token}`)
       .expect(400);
 

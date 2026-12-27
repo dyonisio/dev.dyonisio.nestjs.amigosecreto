@@ -4,6 +4,8 @@ import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
 export interface WhatsappMessageItem {
   chatId: string;
   text: string;
+  /** Quando presente (aviso de sorteio), marca `drawWhatsappSentAt` ao confirmar entrega. */
+  drawParticipantId?: string;
 }
 
 export interface WhatsappBatchJob {
