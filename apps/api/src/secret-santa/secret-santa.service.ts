@@ -1534,6 +1534,44 @@ export class SecretSantaService {
   }
 
   /**
+   * Reenvia instantaneamente pelo WhatsApp (sem fila) o resultado do sorteio (quem a pessoa tirou
+   * + preferências + recado de sugestão) para UM participante específico, sem expor o resultado
+   * na resposta da API (preserva o sigilo do organizador).
+   */
+  async resendDrawnWhatsapp(
+    groupId: string,
+    participantId: string,
+    userId: string,
+  ): Promise<TestWhatsappResultDto> {
+    const group = await this.requireOwner(groupId, userId);
+    if (group.status === 'open') {
+      throw new BadRequestException(i18nKey('secretSanta.groupNotDrawn'));
+    }
+    if (!this.waha.isEnabled()) {
+      throw new BadRequestException(i18nKey('secretSanta.whatsappBotDisabled'));
+    }
+
+    const participant = await this.findParticipantOrThrow(group.id, participantId);
+    if (!participant.assignedToId) {
+      throw new BadRequestException(i18nKey('secretSanta.groupNotDrawn'));
+    }
+    if (!participant.whatsappOptInAt || !participant.whatsappChatId) {
+      throw new BadRequestException(i18nKey('secretSanta.whatsappNotOptedIn'));
+    }
+
+    const target = await this.participants.findOne({ where: { id: participant.assignedToId } });
+    const revealUrl = this.participantAccessUrl(group, participant);
+    const msg = buildDrawnWhatsappMessage({
+      groupName: group.name,
+      giverName: participant.displayName,
+      target,
+      revealUrl,
+    });
+    const sent = await this.waha.sendText(participant.whatsappChatId, msg);
+    return { sent, chatId: participant.whatsappChatId };
+  }
+
+  /**
    * Exclusivo para ADMIN: envia uma mensagem de teste na hora (com "digitando..." e
    * `linkPreview: false`) para validar a conexão WAHA e o número informado.
    */

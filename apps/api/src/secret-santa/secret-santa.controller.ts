@@ -428,6 +428,25 @@ export class SecretSantaController {
     return this.service.forceActivateWhatsapp(id, pid, userId, dto ?? {});
   }
 
+  @Post('groups/:id/participants/:pid/whatsapp/resend-draw')
+  @ApiOperation({
+    summary:
+      'Immediately resend the drawn Secret Santa result via WhatsApp to a single opted-in participant without revealing it in the response (organizer only)',
+  })
+  @ApiOkResponse({ type: TestWhatsappResultDto })
+  @ApiErrors(
+    [400, 'Group not drawn, bot disabled, or participant without active WhatsApp'],
+    [403, 'Organizer only'],
+    [404, 'Group or participant not found'],
+  )
+  resendDrawnWhatsapp(
+    @Param('id', UuidParam) id: string,
+    @Param('pid', UuidParam) pid: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<TestWhatsappResultDto> {
+    return this.service.resendDrawnWhatsapp(id, pid, userId);
+  }
+
   @Post('admin/whatsapp/test')
   @Roles(Role.ADMIN)
   @ApiOperation({

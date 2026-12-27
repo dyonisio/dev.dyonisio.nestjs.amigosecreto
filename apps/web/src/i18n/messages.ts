@@ -807,6 +807,10 @@ const en = {
       forceWhatsappButton: 'Force WhatsApp',
       saveAndForceWhatsappButton: 'Save & Force WhatsApp',
       forceWhatsappSuccess: 'WhatsApp manually activated for {name}!',
+      resendDrawWhatsappButton: 'Resend draw (WhatsApp)',
+      resendDrawWhatsappSentBadge: 'Resent',
+      resendDrawWhatsappSuccess: 'Draw result resent via WhatsApp to {name}!',
+      resendDrawWhatsappFailed: 'WAHA could not deliver to {name} ({chatId}). Check WAHA logs.',
       adminTestWaTitle: 'WhatsApp bot test (Admin)',
       adminTestWaHelp:
         'Send a direct test message (typing indicator + linkPreview disabled) to any number.',
@@ -1750,6 +1754,11 @@ const ptBR: Dict = {
       forceWhatsappButton: 'Forçar WhatsApp',
       saveAndForceWhatsappButton: 'Salvar e Forçar WhatsApp',
       forceWhatsappSuccess: 'WhatsApp ativado manualmente para {name}!',
+      resendDrawWhatsappButton: 'Reenviar sorteio (WhatsApp)',
+      resendDrawWhatsappSentBadge: 'Reenviado',
+      resendDrawWhatsappSuccess: 'Resultado do sorteio reenviado no WhatsApp para {name}!',
+      resendDrawWhatsappFailed:
+        'O WAHA não conseguiu entregar para {name} ({chatId}). Confira os logs do WAHA.',
       adminTestWaTitle: 'Teste do bot WhatsApp (Admin)',
       adminTestWaHelp:
         'Dispara uma mensagem de teste na hora (com "digitando..." e sem link preview) para qualquer número.',

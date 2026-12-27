@@ -8367,6 +8367,107 @@
         ]
       }
     },
+    "/api/v1/secret-santa/groups/{id}/participants/{pid}/whatsapp/resend-draw": {
+      "post": {
+        "operationId": "SecretSantaController_resendDrawnWhatsapp_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language for error messages",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "pt-BR"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestWhatsappResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Group not drawn, bot disabled, or participant without active WhatsApp",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the session was ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group or participant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Immediately resend the drawn Secret Santa result via WhatsApp to a single opted-in participant without revealing it in the response (organizer only)",
+        "tags": [
+          "Secret Santa"
+        ]
+      }
+    },
     "/api/v1/secret-santa/admin/whatsapp/test": {
       "post": {
         "operationId": "SecretSantaController_sendAdminTestWhatsapp_v1",
@@ -13374,6 +13475,21 @@
           "skipped"
         ]
       },
+      "TestWhatsappResultDto": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean"
+          },
+          "chatId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sent",
+          "chatId"
+        ]
+      },
       "TestWhatsappMessageDto": {
         "type": "object",
         "properties": {
@@ -13391,21 +13507,6 @@
         },
         "required": [
           "whatsappPhone"
-        ]
-      },
-      "TestWhatsappResultDto": {
-        "type": "object",
-        "properties": {
-          "sent": {
-            "type": "boolean"
-          },
-          "chatId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "sent",
-          "chatId"
         ]
       },
       "ClaimParticipantDto": {

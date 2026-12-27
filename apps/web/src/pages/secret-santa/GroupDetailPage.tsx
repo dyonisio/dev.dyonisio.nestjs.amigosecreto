@@ -68,6 +68,8 @@ export function GroupDetailPage() {
   const [newPhone, setNewPhone] = useState('');
   const [batchNames, setBatchNames] = useState('');
   const [waBroadcastMsg, setWaBroadcastMsg] = useState('');
+  const [resentDrawIds, setResentDrawIds] = useState<string[]>([]);
+  const [resendingDrawId, setResendingDrawId] = useState<string | null>(null);
 
   // Grupos familiares
   const [editingFamilyId, setEditingFamilyId] = useState<string | null>(null);
@@ -858,6 +860,50 @@ export function GroupDetailPage() {
                       {group.isOwner && !p.hasAccount && (
                         <button type="button" className="ghost" onClick={() => openPersonalLink(p)}>
                           <Icon name="share" /> {m.secretSanta.manage.personalLink}
+                        </button>
+                      )}
+                      {group.isOwner && group.status !== 'open' && p.whatsappOptedIn && (
+                        <button
+                          type="button"
+                          className="ghost"
+                          disabled={action.busy}
+                          onClick={() => {
+                            setNotice(null);
+                            setResendingDrawId(p.id);
+                            void action
+                              .run(async () => {
+                                const { data, error } = await api.POST(
+                                  '/api/v1/secret-santa/groups/{id}/participants/{pid}/whatsapp/resend-draw',
+                                  { params: { path: { id: group.id, pid: p.id } } },
+                                );
+                                if (error || !data) throw error;
+                                if (data.sent) {
+                                  setResentDrawIds((prev) =>
+                                    prev.includes(p.id) ? prev : [...prev, p.id],
+                                  );
+                                  setNotice(
+                                    f(m.secretSanta.manage.resendDrawWhatsappSuccess, {
+                                      name: p.displayName,
+                                    }),
+                                  );
+                                } else {
+                                  setNotice(
+                                    f(m.secretSanta.manage.resendDrawWhatsappFailed, {
+                                      name: p.displayName,
+                                      chatId: data.chatId,
+                                    }),
+                                  );
+                                }
+                              })
+                              .finally(() => setResendingDrawId(null));
+                          }}
+                        >
+                          <Icon name={resentDrawIds.includes(p.id) ? 'check' : 'share'} />{' '}
+                          {resendingDrawId === p.id
+                            ? m.common.loading
+                            : resentDrawIds.includes(p.id)
+                              ? m.secretSanta.manage.resendDrawWhatsappSentBadge
+                              : m.secretSanta.manage.resendDrawWhatsappButton}
                         </button>
                       )}
                       {isAdmin && !p.whatsappOptedIn && (

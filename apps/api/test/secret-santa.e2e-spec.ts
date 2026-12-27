@@ -1118,6 +1118,12 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .expect(201);
     expect(openNotify.body).toEqual({ sent: 3, queued: 0, skipped: 1 });
 
+    // Reenvio individual antes do sorteio -> 400
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}/whatsapp/resend-draw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(400);
+
     // Sorteia -> envia WhatsApp automático para os 4 confirmados; não pode sortear 2x, nem remover participante, nem self-join
     sendSpy.mockClear();
     await http()
@@ -1135,6 +1141,21 @@ describe('Secret Santa / Papelzin (e2e)', () => {
     const msgForConvidadoA = drawnTexts.find((t) => t.includes('🎁 *Convidado A Edit*'));
     expect(msgForConvidadoA).toContain('Gosto de livros');
     expect(msgForConvidadoA).toContain('apenas uma sugestão');
+
+    // Reenvio individual instantâneo do resultado pelo organizador (sem vazar quem tirou no body!)
+    sendSpy.mockClear();
+    const resendOk = await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}/whatsapp/resend-draw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+    expect(resendOk.body).toEqual({ sent: true, chatId: '5515999000002@c.us' });
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+    expect(sendSpy.mock.calls[0][1]).toContain('Você tirou:');
+    expect(sendSpy.mock.calls[0][1]).toContain('🎁 *');
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}/whatsapp/resend-draw`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .expect(403);
     await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/draw`)
       .set('Authorization', `Bearer ${owner.token}`)
@@ -1199,15 +1220,30 @@ describe('Secret Santa / Papelzin (e2e)', () => {
     expect(guestAnswer.body.answer).toBe('Qualquer ficção científica!');
     expect(sendSpy).toHaveBeenCalledTimes(2);
 
+    // Participante sem WhatsApp ativo -> resend-draw retorna 400
+    await http()
+      .patch(`/api/v1/secret-santa/groups/${groupId}/participants/${pB.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ whatsappPhone: '15999000099' })
+      .expect(200);
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pB.id}/whatsapp/resend-draw`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(400);
+
     enabledSpy.mockRestore();
     secretSpy.mockRestore();
     sendSpy.mockRestore();
 
-    // Bot WhatsApp desligado -> notify retorna 400
+    // Bot WhatsApp desligado -> notify e resend-draw retornam 400
     await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/whatsapp/notify`)
       .set('Authorization', `Bearer ${owner.token}`)
       .send({})
+      .expect(400);
+    await http()
+      .post(`/api/v1/secret-santa/groups/${groupId}/participants/${pA.id}/whatsapp/resend-draw`)
+      .set('Authorization', `Bearer ${owner.token}`)
       .expect(400);
 
     // Finaliza grupo -> não permite adicionar participante nem refazer sorteio
