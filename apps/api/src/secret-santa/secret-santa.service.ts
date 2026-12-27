@@ -79,6 +79,7 @@ import {
   extractDigitsPhone,
   extractSenderPhoneFromWahaPayload,
 } from './whatsapp/phone-normalizer';
+import { buildDrawnWhatsappMessage } from './whatsapp/whatsapp-messages';
 
 interface GuestPinPayload {
   sub: string;
@@ -1782,6 +1783,7 @@ export class SecretSantaService {
     group: SecretSantaGroup,
     participants: SecretSantaParticipant[],
   ): Promise<void> {
+    const byId = new Map(participants.map((p) => [p.id, p]));
     const whatsappBatch: Array<{ chatId: string; text: string }> = [];
     for (const p of participants) {
       const revealUrl = this.participantAccessUrl(group, p);
@@ -1794,9 +1796,13 @@ export class SecretSantaService {
         }
       }
       if (p.whatsappOptInAt && p.whatsappChatId && this.waha.isEnabled()) {
-        const msg =
-          `🎉 *O sorteio de "${group.name}" já saiu!*\n\n` +
-          `Oi, ${p.displayName}! Clique abaixo para abrir seu papelzin e descobrir quem você tirou (sigilo total!):\n${revealUrl}`;
+        const target = p.assignedToId ? (byId.get(p.assignedToId) ?? null) : null;
+        const msg = buildDrawnWhatsappMessage({
+          groupName: group.name,
+          giverName: p.displayName,
+          target,
+          revealUrl,
+        });
         whatsappBatch.push({ chatId: p.whatsappChatId, text: msg });
       }
     }
