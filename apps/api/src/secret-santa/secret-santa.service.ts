@@ -794,15 +794,19 @@ export class SecretSantaService {
     const now = new Date();
     await this.dataSource.transaction(async (manager) => {
       for (const participant of participants) {
+        const assignedToId = pairing.get(participant.id) ?? null;
         await manager.update(
           SecretSantaParticipant,
           { id: participant.id },
           {
-            assignedToId: pairing.get(participant.id) ?? null,
+            assignedToId,
             revealedAt: null,
             giftBought: false,
           },
         );
+        participant.assignedToId = assignedToId;
+        participant.revealedAt = null;
+        participant.giftBought = false;
       }
       await manager.update(SecretSantaGroup, { id: group.id }, { status: 'drawn', drawnAt: now });
     });

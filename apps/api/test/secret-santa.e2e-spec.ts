@@ -1126,6 +1126,15 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .send({})
       .expect(201);
     expect(sendSpy).toHaveBeenCalledTimes(4);
+    const drawnTexts = sendSpy.mock.calls.map(([, text]) => text);
+    for (const text of drawnTexts) {
+      expect(text).toContain('Você tirou:');
+      expect(text).toContain('🎁 *');
+      expect(text).not.toContain('descobrir quem você tirou');
+    }
+    const msgForConvidadoA = drawnTexts.find((t) => t.includes('🎁 *Convidado A Edit*'));
+    expect(msgForConvidadoA).toContain('Gosto de livros');
+    expect(msgForConvidadoA).toContain('apenas uma sugestão');
     await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/draw`)
       .set('Authorization', `Bearer ${owner.token}`)
