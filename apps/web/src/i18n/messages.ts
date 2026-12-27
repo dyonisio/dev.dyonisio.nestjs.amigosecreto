@@ -805,6 +805,7 @@ const en = {
       whatsappNotifyQueued:
         '{queued} WhatsApp messages queued with a 20–60s anti-ban delay between each ({skipped} without opt-in).',
       forceWhatsappButton: 'Force WhatsApp',
+      saveAndForceWhatsappButton: 'Save & Force WhatsApp',
       forceWhatsappSuccess: 'WhatsApp manually activated for {name}!',
       adminTestWaTitle: 'WhatsApp bot test (Admin)',
       adminTestWaHelp:
@@ -1747,6 +1748,7 @@ const ptBR: Dict = {
       whatsappNotifyQueued:
         '{queued} mensagens colocadas na fila anti-bloqueio do WhatsApp (envio gradual entre 20s e 60s cada; {skipped} ainda não ativaram).',
       forceWhatsappButton: 'Forçar WhatsApp',
+      saveAndForceWhatsappButton: 'Salvar e Forçar WhatsApp',
       forceWhatsappSuccess: 'WhatsApp ativado manualmente para {name}!',
       adminTestWaTitle: 'Teste do bot WhatsApp (Admin)',
       adminTestWaHelp:

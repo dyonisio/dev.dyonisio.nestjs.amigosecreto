@@ -32,6 +32,7 @@ describe('buildDrawnWhatsappMessage', () => {
     expect(text).toContain('• Lista de desejos: Havaianas Slide');
     expect(text).toContain('• Links: https://havaianas.com.br');
     expect(text).toContain('• Observações: Pode ser tradicional também!');
+    expect(text).toContain('apenas uma sugestão');
     expect(text).toContain('https://papelzin.example/p/tok1');
   });
 

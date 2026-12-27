@@ -47,9 +47,12 @@ export function buildDrawnWhatsappMessage(params: {
     return value ? `• ${label}: ${value}` : null;
   }).filter((line): line is string => line !== null);
 
+  const suggestionNote =
+    '💡 _Lembrando: o modelo e as cores são apenas uma sugestão pra ajudar na escolha, não é obrigação! Às vezes algum modelo sai mais caro — fique super à vontade dentro do seu orçamento; o importante é acertar a numeração e entrar na brincadeira!_ 😉';
+
   const prefsBlock =
     lines.length > 0
-      ? `📋 *Preferências de presente:*\n${lines.join('\n')}\n\n💬 Quer mandar uma pergunta anônima ou marcar como comprado? Acesse seu papelzin:\n${revealUrl}`
+      ? `📋 *Preferências de presente:*\n${lines.join('\n')}\n\n${suggestionNote}\n\n💬 Quer mandar uma pergunta anônima ou marcar como comprado? Acesse seu papelzin:\n${revealUrl}`
       : `📋 *Preferências de presente:* ainda não preenchidas.\n\n💬 Você pode acompanhar atualizações ou mandar uma pergunta anônima pelo seu papelzin:\n${revealUrl}`;
 
   return (

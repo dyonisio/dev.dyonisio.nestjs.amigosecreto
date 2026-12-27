@@ -205,18 +205,19 @@ export function GroupDetailPage() {
     setEditPrefs((prev) => ({ ...prev, [key]: value.trim() ? value : null }));
   };
 
-  const submitEditParticipant = (e: FormEvent) => {
+  const submitEditParticipant = (e: FormEvent, forceWhatsapp = false) => {
     e.preventDefault();
     if (!editTarget) return;
     const clean = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
     void action.run(async () => {
+      const phone = editPhone.trim() || null;
       const { error } = await api.PATCH('/api/v1/secret-santa/groups/{id}/participants/{pid}', {
         params: { path: { id: group.id, pid: editTarget.id } },
         body: {
           displayName: editName.trim(),
           nickname: editNickname.trim() || null,
           contactEmail: editEmail.trim() || null,
-          whatsappPhone: editPhone.trim() || null,
+          whatsappPhone: phone,
           giftPreferences: {
             shoeSize: clean(editPrefs.shoeSize),
             style: clean(editPrefs.style),
@@ -230,6 +231,17 @@ export function GroupDetailPage() {
         },
       });
       if (error) throw error;
+      if (forceWhatsapp && phone) {
+        const { error: forceErr } = await api.POST(
+          '/api/v1/secret-santa/groups/{id}/participants/{pid}/whatsapp/force-activate',
+          {
+            params: { path: { id: group.id, pid: editTarget.id } },
+            body: { whatsappPhone: phone },
+          },
+        );
+        if (forceErr) throw forceErr;
+        setNotice(f(m.secretSanta.manage.forceWhatsappSuccess, { name: editName.trim() }));
+      }
       setEditTarget(null);
       groupQuery.reload();
     });
@@ -841,19 +853,23 @@ export function GroupDetailPage() {
                         ))}
                     </div>
                   </div>
-                  {group.isOwner && (
+                  {(group.isOwner || isAdmin) && (
                     <div className="row-actions">
-                      {!p.hasAccount && (
+                      {group.isOwner && !p.hasAccount && (
                         <button type="button" className="ghost" onClick={() => openPersonalLink(p)}>
                           <Icon name="share" /> {m.secretSanta.manage.personalLink}
                         </button>
                       )}
-                      {isAdmin && !p.whatsappOptedIn && p.whatsappPhone && (
+                      {isAdmin && !p.whatsappOptedIn && (
                         <button
                           type="button"
                           className="ghost"
                           disabled={action.busy}
-                          onClick={() =>
+                          onClick={() => {
+                            if (!p.whatsappPhone) {
+                              openEditParticipant(p);
+                              return;
+                            }
                             void action.run(async () => {
                               const { error } = await api.POST(
                                 '/api/v1/secret-santa/groups/{id}/participants/{pid}/whatsapp/force-activate',
@@ -869,13 +885,13 @@ export function GroupDetailPage() {
                                 }),
                               );
                               groupQuery.reload();
-                            })
-                          }
+                            });
+                          }}
                         >
                           <Icon name="check" /> {m.secretSanta.manage.forceWhatsappButton}
                         </button>
                       )}
-                      {p.claimStatus === 'claimed' && !p.isMe && (
+                      {group.isOwner && p.claimStatus === 'claimed' && !p.isMe && (
                         <button
                           type="button"
                           className="ghost"
@@ -895,14 +911,16 @@ export function GroupDetailPage() {
                           {m.secretSanta.manage.releaseClaim}
                         </button>
                       )}
-                      <button
-                        type="button"
-                        className="ghost"
-                        onClick={() => openEditParticipant(p)}
-                      >
-                        {m.secretSanta.manage.editParticipant}
-                      </button>
-                      {group.status === 'open' && (
+                      {group.isOwner && (
+                        <button
+                          type="button"
+                          className="ghost"
+                          onClick={() => openEditParticipant(p)}
+                        >
+                          {m.secretSanta.manage.editParticipant}
+                        </button>
+                      )}
+                      {group.isOwner && group.status === 'open' && (
                         <button
                           type="button"
                           className="ghost"
@@ -1453,10 +1471,20 @@ export function GroupDetailPage() {
                 );
               })}
             <FormError error={action.error as ApiError | null} />
-            <div className="panel-actions">
+            <div className="panel-actions" style={{ flexWrap: 'wrap' }}>
               <button type="button" className="ghost" onClick={() => setEditTarget(null)}>
                 {m.common.cancel}
               </button>
+              {isAdmin && !editTarget.whatsappOptedIn && (
+                <button
+                  type="button"
+                  className="ss-cyan-btn"
+                  disabled={action.busy || !editName.trim() || !editPhone.trim()}
+                  onClick={(e) => submitEditParticipant(e, true)}
+                >
+                  <Icon name="check" /> {m.secretSanta.manage.saveAndForceWhatsappButton}
+                </button>
+              )}
               <button type="submit" disabled={action.busy || !editName.trim()}>
                 {m.common.save}
               </button>
