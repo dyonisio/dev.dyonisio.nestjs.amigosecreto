@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -69,6 +69,12 @@ export class WahaService implements OnModuleDestroy {
     const minSeconds = this.config.get<number>('waha.batchMinDelaySeconds', 20);
     const maxSeconds = this.config.get<number>('waha.batchMaxDelaySeconds', 60);
     return { minSeconds, maxSeconds };
+  }
+
+  get typingDelayRange(): { minMs: number; maxMs: number } {
+    const minMs = this.config.get<number>('waha.typingMinMs', 0);
+    const maxMs = this.config.get<number>('waha.typingMaxMs', 0);
+    return { minMs, maxMs };
   }
 
   isEnabled(): boolean {
@@ -178,9 +184,10 @@ export class WahaService implements OnModuleDestroy {
     return timingSafeEqual(a, b);
   }
 
-  /** Envia uma mensagem única de texto na hora pelo WAHA para um `chatId` verificado. */
+  /** Envia uma mensagem única de texto pelo WAHA simulando "digitando..." antes do envio. */
   async sendText(chatId: string, text: string): Promise<boolean> {
     if (!this.isEnabled()) return false;
+    await this.simulateTyping(chatId);
     try {
       const response = await fetch(`${this.apiUrl}/api/sendText`, {
         method: 'POST',
@@ -204,6 +211,38 @@ export class WahaService implements OnModuleDestroy {
     } catch (err) {
       this.logger.warn(`Falha ao enviar WhatsApp via WAHA: ${(err as Error).message}`);
       return false;
+    }
+  }
+
+  /**
+   * Simula presença humana ("digitando..." por 1,5s–3,5s) antes de enviar a mensagem.
+   * Falhas nos endpoints de presença são ignoradas para nunca bloquear o envio real.
+   */
+  private async simulateTyping(chatId: string): Promise<void> {
+    const { minMs, maxMs } = this.typingDelayRange;
+    const safeMin = Math.max(0, Math.floor(minMs));
+    const safeMax = Math.max(safeMin, Math.floor(maxMs));
+    if (safeMax <= 0) return;
+
+    const durationMs = safeMax === safeMin ? safeMin : randomInt(safeMin, safeMax + 1);
+    await this.postPresence('startTyping', chatId);
+    await new Promise<void>((resolve) => setTimeout(resolve, durationMs));
+    await this.postPresence('stopTyping', chatId);
+  }
+
+  private async postPresence(action: 'startTyping' | 'stopTyping', chatId: string): Promise<void> {
+    try {
+      await fetch(`${this.apiUrl}/api/${action}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Api-Key': this.apiKey,
+        },
+        body: JSON.stringify({ session: this.session, chatId }),
+        signal: AbortSignal.timeout(3_000),
+      });
+    } catch {
+      // Presença é apenas best-effort; não impede o envio do texto
     }
   }
 

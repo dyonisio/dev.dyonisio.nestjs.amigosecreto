@@ -83,6 +83,59 @@ describe('WahaService', () => {
     expect(await waha.sendText('5515@c.us', 'Erro rede')).toBe(false);
   });
 
+  it('simula startTyping -> espera -> stopTyping antes de sendText e ignora falha de presença', async () => {
+    jest.useFakeTimers();
+    try {
+      const waha = makeService({
+        'waha.apiUrl': 'https://waha.example.com',
+        'waha.apiKey': 'k1',
+        'waha.session': 'default',
+        'waha.typingMinMs': 1500,
+        'waha.typingMaxMs': 2500,
+      });
+
+      const fetchMock = jest
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce({ ok: true, status: 200 } as Response) // startTyping
+        .mockRejectedValueOnce(new Error('presence glitch')) // stopTyping falha silenciosamente
+        .mockResolvedValueOnce({ ok: true, status: 201 } as Response); // sendText
+
+      const sendPromise = waha.sendText('5515@c.us', 'Oi com digitando!');
+      await jest.advanceTimersByTimeAsync(2500);
+      expect(await sendPromise).toBe(true);
+
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        1,
+        'https://waha.example.com/api/startTyping',
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        2,
+        'https://waha.example.com/api/stopTyping',
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        3,
+        'https://waha.example.com/api/sendText',
+        expect.objectContaining({ method: 'POST' }),
+      );
+
+      // Também cobre min === max (sem randomInt)
+      const fixedWaha = makeService({
+        'waha.apiUrl': 'https://waha.example.com',
+        'waha.apiKey': 'k1',
+        'waha.typingMinMs': 1000,
+        'waha.typingMaxMs': 1000,
+      });
+      fetchMock.mockResolvedValue({ ok: true, status: 200 } as Response);
+      const p2 = fixedWaha.sendText('5515@c.us', 'Fixo');
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(await p2).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('resolvePhoneFromLid consulta /api/{session}/lids/{lid} quando ativo e trata falhas', async () => {
     const disabled = makeService();
     expect(await disabled.resolvePhoneFromLid('123@lid')).toBeNull();

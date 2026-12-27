@@ -239,6 +239,9 @@ export default () => {
         process.env.WAHA_BATCH_MAX_DELAY_SECONDS,
         env === 'test' ? 0 : 60,
       ),
+      /** Simulação de "digitando..." (ms) antes de cada mensagem enviada pelo bot (0 em testes). */
+      typingMinMs: toInt(process.env.WAHA_TYPING_MIN_MS, env === 'test' ? 0 : 1500),
+      typingMaxMs: toInt(process.env.WAHA_TYPING_MAX_MS, env === 'test' ? 0 : 3500),
     },
   };
 };
