@@ -23,12 +23,14 @@ import {
   copyToClipboard,
   GiftPreferencesForm,
   GroupMetaLine,
+  HAVAIANAS_STYLES,
   RevealCard,
   ShoeSizePicker,
   StatusBadge,
   ThemeBadge,
   WhatsappOptInCard,
   whatsappShareUrl,
+  type GiftPreferences,
 } from './SecretSantaShared';
 
 type GroupDetail = components['schemas']['GroupDetailDto'];
@@ -85,8 +87,7 @@ export function GroupDetailPage() {
   const [editNickname, setEditNickname] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editPhone, setEditPhone] = useState('');
-  const [editShoeSize, setEditShoeSize] = useState('');
-  const [editNotes, setEditNotes] = useState('');
+  const [editPrefs, setEditPrefs] = useState<Partial<GiftPreferences>>({});
   const [forceDrawMessage, setForceDrawMessage] = useState<string | null>(null);
   const [confirmRedraw, setConfirmRedraw] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -197,13 +198,17 @@ export function GroupDetailPage() {
     setEditNickname(p.nickname ?? '');
     setEditEmail(p.contactEmail ?? '');
     setEditPhone(p.whatsappPhone ?? '');
-    setEditShoeSize(p.giftPreferences?.shoeSize ?? '');
-    setEditNotes(p.giftPreferences?.notes ?? '');
+    setEditPrefs(p.giftPreferences ? { ...p.giftPreferences } : {});
+  };
+
+  const setEditPref = (key: keyof GiftPreferences, value: string) => {
+    setEditPrefs((prev) => ({ ...prev, [key]: value.trim() ? value : null }));
   };
 
   const submitEditParticipant = (e: FormEvent) => {
     e.preventDefault();
     if (!editTarget) return;
+    const clean = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
     void action.run(async () => {
       const { error } = await api.PATCH('/api/v1/secret-santa/groups/{id}/participants/{pid}', {
         params: { path: { id: group.id, pid: editTarget.id } },
@@ -213,8 +218,14 @@ export function GroupDetailPage() {
           contactEmail: editEmail.trim() || null,
           whatsappPhone: editPhone.trim() || null,
           giftPreferences: {
-            shoeSize: editShoeSize.trim() || null,
-            notes: editNotes.trim() || null,
+            shoeSize: clean(editPrefs.shoeSize),
+            style: clean(editPrefs.style),
+            favoriteColors: clean(editPrefs.favoriteColors),
+            avoidColors: clean(editPrefs.avoidColors),
+            clothingSize: clean(editPrefs.clothingSize),
+            wishlist: clean(editPrefs.wishlist),
+            links: clean(editPrefs.links),
+            notes: clean(editPrefs.notes),
           },
         },
       });
@@ -1359,17 +1370,88 @@ export function GroupDetailPage() {
               value={editPhone}
               onChange={(e) => setEditPhone(e.target.value)}
             />
-            <ShoeSizePicker
-              label={m.secretSanta.fields.shoeSize}
-              value={editShoeSize}
-              onChange={setEditShoeSize}
-              placeholder={m.secretSanta.fields.shoeSizePlaceholder}
-            />
-            <Field
-              label={m.secretSanta.fields.notes}
-              value={editNotes}
-              onChange={(e) => setEditNotes(e.target.value)}
-            />
+            {group.giftFields
+              .filter((field) => field.enabled || Boolean(editPrefs[field.key]))
+              .map((field) => {
+                const label =
+                  m.secretSanta.fields[field.key] +
+                  (field.required ? ` (${m.secretSanta.create.requiredBadge})` : '');
+                const value = editPrefs[field.key] ?? '';
+
+                if (field.key === 'shoeSize') {
+                  return (
+                    <ShoeSizePicker
+                      key={field.key}
+                      label={label}
+                      value={value}
+                      onChange={(next) => setEditPref('shoeSize', next)}
+                      placeholder={m.secretSanta.fields.shoeSizePlaceholder}
+                      inputAriaLabel={m.secretSanta.preferences.customSize}
+                    />
+                  );
+                }
+
+                if (field.key === 'style' && group.theme === 'havaianas') {
+                  return (
+                    <div className="field" key={field.key}>
+                      <label>{label}</label>
+                      <div className="ss-chips" role="group" aria-label={label}>
+                        {HAVAIANAS_STYLES.map((style) => (
+                          <button
+                            key={style}
+                            type="button"
+                            className={value === style ? 'ss-chip active' : 'ss-chip'}
+                            onClick={() => setEditPref('style', value === style ? '' : style)}
+                          >
+                            {style}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        value={value}
+                        onChange={(e) => setEditPref('style', e.target.value)}
+                        placeholder={m.secretSanta.fields.stylePlaceholder}
+                      />
+                    </div>
+                  );
+                }
+
+                if (field.key === 'wishlist' || field.key === 'notes') {
+                  return (
+                    <div className="field" key={field.key}>
+                      <label>{label}</label>
+                      <textarea
+                        className="ss-textarea"
+                        value={value}
+                        onChange={(e) => setEditPref(field.key, e.target.value)}
+                        placeholder={
+                          field.key === 'wishlist'
+                            ? m.secretSanta.fields.wishlistPlaceholder
+                            : m.secretSanta.fields.notesPlaceholder
+                        }
+                      />
+                    </div>
+                  );
+                }
+
+                const placeholderMap: Record<string, string> = {
+                  style: m.secretSanta.fields.stylePlaceholder,
+                  favoriteColors: m.secretSanta.fields.favoriteColorsPlaceholder,
+                  avoidColors: m.secretSanta.fields.avoidColorsPlaceholder,
+                  clothingSize: m.secretSanta.fields.clothingSizePlaceholder,
+                  links: m.secretSanta.fields.linksPlaceholder,
+                };
+
+                return (
+                  <Field
+                    key={field.key}
+                    label={label}
+                    value={value}
+                    onChange={(e) => setEditPref(field.key, e.target.value)}
+                    placeholder={placeholderMap[field.key]}
+                  />
+                );
+              })}
             <FormError error={action.error as ApiError | null} />
             <div className="panel-actions">
               <button type="button" className="ghost" onClick={() => setEditTarget(null)}>
