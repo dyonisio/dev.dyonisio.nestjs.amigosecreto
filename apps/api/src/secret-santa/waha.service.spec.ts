@@ -102,6 +102,58 @@ describe('WahaService', () => {
     expect(await waha.resolvePhoneFromLid('55075@lid')).toBeNull();
   });
 
+  it('resolveChatIdForPhone consulta check-exists no WAHA e faz fallback seguro', async () => {
+    const disabled = makeService();
+    expect(await disabled.resolveChatIdForPhone('5515997983946')).toEqual({
+      exists: true,
+      chatId: '5515997983946@c.us',
+    });
+
+    const waha = makeService({
+      'waha.apiUrl': 'https://waha.example.com',
+      'waha.apiKey': 'k1',
+      'waha.session': 'default',
+    });
+
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ numberExists: true, chatId: '551597983946@c.us' }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ numberExists: true }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ numberExists: false }),
+      } as Response)
+      .mockResolvedValueOnce({ ok: false, status: 500 } as Response)
+      .mockRejectedValueOnce(new Error('timeout'));
+
+    expect(await waha.resolveChatIdForPhone('5515997983946')).toEqual({
+      exists: true,
+      chatId: '551597983946@c.us',
+    });
+    expect(await waha.resolveChatIdForPhone('5515997983946')).toEqual({
+      exists: true,
+      chatId: '5515997983946@c.us',
+    });
+    expect(await waha.resolveChatIdForPhone('5515999999999')).toEqual({
+      exists: false,
+      chatId: null,
+    });
+    expect(await waha.resolveChatIdForPhone('5515997983946')).toEqual({
+      exists: true,
+      chatId: '5515997983946@c.us',
+    });
+    expect(await waha.resolveChatIdForPhone('5515997983946')).toEqual({
+      exists: true,
+      chatId: '5515997983946@c.us',
+    });
+  });
+
   it('sendBatch envia mensagem única na hora e enfileira lote no SQS quando configurado', async () => {
     const disabled = makeService();
     expect(await disabled.sendBatch([])).toEqual({ sent: 0, queued: 0, failed: 0 });

@@ -17,9 +17,9 @@ describe('Secret Santa / Papelzin (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
 
-  async function createAndLogin(name: string, email: string) {
+  async function createAndLogin(name: string, email: string, role: Role = Role.USER) {
     const user = await users.create(
-      { name, email, password: 'Password123', role: Role.USER },
+      { name, email, password: 'Password123', role },
       { emailVerified: true },
     );
     const res = await http()
@@ -382,6 +382,50 @@ describe('Secret Santa / Papelzin (e2e)', () => {
       .set('Authorization', `Bearer ${owner.token}`)
       .send({ whatsappPhone: '5515999991111' })
       .expect(200);
+
+    // Forçar ativação de WhatsApp: usuário comum (mesmo organizador) recebe 403; só ADMIN pode!
+    await http()
+      .post(
+        `/api/v1/secret-santa/groups/${groupId}/participants/${joaoP.id}/whatsapp/force-activate`,
+      )
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ whatsappPhone: '15944443333' })
+      .expect(403);
+
+    const admin = await createAndLogin('Admin Papelzin', 'admin.wa@papelzin.test', Role.ADMIN);
+    // Sem número válido -> 400
+    await http()
+      .post(
+        `/api/v1/secret-santa/groups/${groupId}/participants/${joaoP.id}/whatsapp/force-activate`,
+      )
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({})
+      .expect(400);
+
+    // WAHA diz que número não existe no WhatsApp -> 400
+    const checkSpy = jest
+      .spyOn(waha, 'resolveChatIdForPhone')
+      .mockResolvedValueOnce({ exists: false, chatId: null })
+      .mockResolvedValueOnce({ exists: true, chatId: '5515944443333@c.us' });
+    await http()
+      .post(
+        `/api/v1/secret-santa/groups/${groupId}/participants/${joaoP.id}/whatsapp/force-activate`,
+      )
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ whatsappPhone: '15944443333' })
+      .expect(400);
+
+    // Número válido -> ativa imediatamente sem precisar o participante mandar msg antes!
+    const forcedWa = await http()
+      .post(
+        `/api/v1/secret-santa/groups/${groupId}/participants/${joaoP.id}/whatsapp/force-activate`,
+      )
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ whatsappPhone: '15944443333' })
+      .expect(201);
+    expect(forcedWa.body.whatsappOptedIn).toBe(true);
+    expect(forcedWa.body.whatsappPhone).toBe('15944443333');
+    checkSpy.mockRestore();
 
     // 7. Todos preenchem a numeração da Havaiana (tentar sortear antes avisa missingGiftInfo)
     await http()

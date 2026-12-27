@@ -23,6 +23,8 @@ import {
 import { ApiErrors } from '../common/decorators/api-error.decorator';
 import { Auth } from '../common/decorators/auth.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '../common/enums/role.enum';
 import { UuidParam } from '../common/pipes/uuid-param.pipe';
 import { User } from '../users/entities/user.entity';
 import {
@@ -400,6 +402,28 @@ export class SecretSantaController {
     @Body() dto: NotifyWhatsappGroupDto,
   ): Promise<WhatsappNotifyResultDto> {
     return this.service.notifyOptedInWhatsapp(id, userId, dto);
+  }
+
+  @Post('groups/:id/participants/:pid/whatsapp/force-activate')
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary:
+      'Force-activate WhatsApp notifications for a participant without prior opt-in message (admin only)',
+  })
+  @ApiBody({ type: RequestWhatsappOptInDto, required: false })
+  @ApiOkResponse({ type: ParticipantSummaryDto })
+  @ApiErrors(
+    [400, 'Invalid or not-found WhatsApp number'],
+    [403, 'Admin only'],
+    [404, 'Group or participant not found'],
+  )
+  forceActivateWhatsapp(
+    @Param('id', UuidParam) id: string,
+    @Param('pid', UuidParam) pid: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto?: RequestWhatsappOptInDto,
+  ): Promise<ParticipantSummaryDto> {
+    return this.service.forceActivateWhatsapp(id, pid, userId, dto ?? {});
   }
 
   @Post('invite/:code/claim/:pid')

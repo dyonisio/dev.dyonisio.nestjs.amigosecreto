@@ -1373,23 +1373,7 @@ export class SecretSantaService {
     let isNewGlobalContact = false;
 
     if (phoneKey) {
-      const existing = await this.whatsappContacts.findOne({ where: { phoneKey } });
-      if (existing) {
-        existing.chatId = from;
-        existing.rawPhone = senderPhone ?? existing.rawPhone;
-        existing.verifiedAt = now;
-        await this.whatsappContacts.save(existing);
-      } else {
-        isNewGlobalContact = true;
-        await this.whatsappContacts.save(
-          this.whatsappContacts.create({
-            phoneKey,
-            rawPhone: senderPhone,
-            chatId: from,
-            verifiedAt: now,
-          }),
-        );
-      }
+      isNewGlobalContact = await this.upsertGlobalWhatsappContact(phoneKey, senderPhone, from, now);
     }
 
     // Reúne todos os participantes que devem ser ativados (por código e/ou pelo mesmo telefone)
@@ -1502,6 +1486,64 @@ export class SecretSantaService {
       queued: result.queued,
       skipped: skipped + result.failed,
     };
+  }
+
+  /**
+   * Exclusivo para ADMIN: força a ativação do WhatsApp de um participante mesmo sem ele ter
+   * mandado mensagem antes ao bot. Consulta o `chatId` canônico no WAHA (resolvendo o 9º dígito),
+   * registra o contato globalmente e ativa o participante (e outros com o mesmo celular), sem
+   * disparar mensagem na hora para que os envios continuem respeitando a fila anti-bloqueio.
+   */
+  async forceActivateWhatsapp(
+    groupId: string,
+    participantId: string,
+    userId: string,
+    dto: RequestWhatsappOptInDto,
+  ): Promise<ParticipantSummaryDto> {
+    const group = await this.findGroupOrThrow(groupId);
+    const participant = await this.findParticipantOrThrow(group.id, participantId);
+    const rawPhone = dto.whatsappPhone ?? participant.whatsappPhone;
+    const digitsPhone = extractDigitsPhone(rawPhone);
+    const phoneKey = canonicalPhoneKey(rawPhone);
+
+    if (!digitsPhone || !phoneKey) {
+      throw new BadRequestException(i18nKey('secretSanta.invalidWhatsappPhone'));
+    }
+
+    const resolved = await this.waha.resolveChatIdForPhone(digitsPhone);
+    if (!resolved.exists || !resolved.chatId) {
+      throw new BadRequestException(i18nKey('secretSanta.whatsappNumberNotFound'));
+    }
+
+    const now = new Date();
+    await this.upsertGlobalWhatsappContact(phoneKey, digitsPhone, resolved.chatId, now);
+
+    participant.whatsappPhone = rawPhone ?? digitsPhone;
+    participant.whatsappChatId = resolved.chatId;
+    participant.whatsappOptInAt = participant.whatsappOptInAt ?? now;
+    const saved = await this.participants.save(participant);
+
+    return ParticipantSummaryDto.from(saved, { isOwner: true, currentUserId: userId });
+  }
+
+  private async upsertGlobalWhatsappContact(
+    phoneKey: string,
+    rawPhone: string | null,
+    chatId: string,
+    verifiedAt: Date,
+  ): Promise<boolean> {
+    const existing = await this.whatsappContacts.findOne({ where: { phoneKey } });
+    if (existing) {
+      existing.chatId = chatId;
+      existing.rawPhone = rawPhone ?? existing.rawPhone;
+      existing.verifiedAt = verifiedAt;
+      await this.whatsappContacts.save(existing);
+      return false;
+    }
+    await this.whatsappContacts.save(
+      this.whatsappContacts.create({ phoneKey, rawPhone, chatId, verifiedAt }),
+    );
+    return true;
   }
 
   // ==================== HELPERS INTERNOS ====================

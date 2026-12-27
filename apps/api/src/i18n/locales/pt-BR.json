@@ -150,7 +150,9 @@
     "questionAlreadyAnswered": "Esta pergunta já foi respondida",
     "cannotRemoveAfterDraw": "Não é possível remover participantes após o sorteio. Refaça ou reabra o sorteio antes.",
     "whatsappBotDisabled": "O bot de WhatsApp (WAHA) ainda não está configurado neste servidor",
-    "invalidWebhookSecret": "Segredo do webhook inválido"
+    "invalidWebhookSecret": "Segredo do webhook inválido",
+    "invalidWhatsappPhone": "Informe um número de celular válido com DDD antes de ativar o WhatsApp",
+    "whatsappNumberNotFound": "Este número não foi encontrado no WhatsApp — confira o DDD e os dígitos"
   },
   "validation": {
     "isEmail": "{field} deve ser um e-mail válido",

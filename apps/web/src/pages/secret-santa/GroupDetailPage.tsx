@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, toApiError, type ApiError } from '../../api/client';
 import type { components } from '../../api/schema';
+import { useAuth } from '../../auth/AuthProvider';
 import { Icon } from '../../components/Icon';
 import {
   Badge,
@@ -37,7 +38,9 @@ type ParticipantLink = components['schemas']['ParticipantInviteLinkDto'];
 export function GroupDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { m, f } = useI18n();
+  const isAdmin = user?.role === 'admin';
 
   const groupQuery = useQuery(
     () => api.GET('/api/v1/secret-santa/groups/{id}', { params: { path: { id: id! } } }),
@@ -832,6 +835,33 @@ export function GroupDetailPage() {
                       {!p.hasAccount && (
                         <button type="button" className="ghost" onClick={() => openPersonalLink(p)}>
                           <Icon name="share" /> {m.secretSanta.manage.personalLink}
+                        </button>
+                      )}
+                      {isAdmin && !p.whatsappOptedIn && p.whatsappPhone && (
+                        <button
+                          type="button"
+                          className="ghost"
+                          disabled={action.busy}
+                          onClick={() =>
+                            void action.run(async () => {
+                              const { error } = await api.POST(
+                                '/api/v1/secret-santa/groups/{id}/participants/{pid}/whatsapp/force-activate',
+                                {
+                                  params: { path: { id: group.id, pid: p.id } },
+                                  body: { whatsappPhone: p.whatsappPhone },
+                                },
+                              );
+                              if (error) throw error;
+                              setNotice(
+                                f(m.secretSanta.manage.forceWhatsappSuccess, {
+                                  name: p.displayName,
+                                }),
+                              );
+                              groupQuery.reload();
+                            })
+                          }
+                        >
+                          <Icon name="check" /> {m.secretSanta.manage.forceWhatsappButton}
                         </button>
                       )}
                       {p.claimStatus === 'claimed' && !p.isMe && (

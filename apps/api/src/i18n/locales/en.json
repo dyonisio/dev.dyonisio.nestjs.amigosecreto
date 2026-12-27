@@ -150,7 +150,9 @@
     "questionAlreadyAnswered": "This question has already been answered",
     "cannotRemoveAfterDraw": "You cannot remove participants after the draw. Redraw or reopen first.",
     "whatsappBotDisabled": "The WhatsApp bot (WAHA) is not configured on this server yet",
-    "invalidWebhookSecret": "Invalid webhook secret"
+    "invalidWebhookSecret": "Invalid webhook secret",
+    "invalidWhatsappPhone": "Provide a valid mobile number with area code before activating WhatsApp",
+    "whatsappNumberNotFound": "This phone number was not found on WhatsApp — double-check the digits"
   },
   "validation": {
     "isEmail": "{field} must be a valid email",

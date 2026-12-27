@@ -804,6 +804,8 @@ const en = {
         'WhatsApp sent immediately to {sent} participant(s) ({skipped} without opt-in).',
       whatsappNotifyQueued:
         '{queued} WhatsApp messages queued with a 20–60s anti-ban delay between each ({skipped} without opt-in).',
+      forceWhatsappButton: 'Force WhatsApp',
+      forceWhatsappSuccess: 'WhatsApp manually activated for {name}!',
     },
     questions: {
       title: 'Anonymous questions',
@@ -1736,6 +1738,8 @@ const ptBR: Dict = {
         'WhatsApp enviado na hora para {sent} participante(s) ({skipped} ainda não ativaram).',
       whatsappNotifyQueued:
         '{queued} mensagens colocadas na fila anti-bloqueio do WhatsApp (envio gradual entre 20s e 60s cada; {skipped} ainda não ativaram).',
+      forceWhatsappButton: 'Forçar WhatsApp',
+      forceWhatsappSuccess: 'WhatsApp ativado manualmente para {name}!',
     },
     questions: {
       title: 'Perguntas anônimas',

@@ -138,6 +138,36 @@ export class WahaService implements OnModuleDestroy {
     }
   }
 
+  /**
+   * Consulta no WAHA se um número existe no WhatsApp e devolve o `chatId` canônico
+   * (já resolvendo o 9º dígito brasileiro). Se o WAHA estiver desligado ou falhar na rede,
+   * cai no fallback `${digitsPhone}@c.us`.
+   */
+  async resolveChatIdForPhone(
+    digitsPhone: string,
+  ): Promise<{ exists: boolean; chatId: string | null }> {
+    const fallback = `${digitsPhone}@c.us`;
+    if (!this.isEnabled()) return { exists: true, chatId: fallback };
+    try {
+      const qs = new URLSearchParams({ phone: digitsPhone, session: this.session });
+      const response = await fetch(`${this.apiUrl}/api/contacts/check-exists?${qs.toString()}`, {
+        method: 'GET',
+        headers: { 'X-Api-Key': this.apiKey },
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!response.ok) return { exists: true, chatId: fallback };
+      const body = (await response.json()) as { numberExists?: unknown; chatId?: unknown };
+      if (body?.numberExists === false) {
+        return { exists: false, chatId: null };
+      }
+      const chatId =
+        typeof body?.chatId === 'string' && body.chatId.trim() ? body.chatId.trim() : fallback;
+      return { exists: true, chatId };
+    } catch {
+      return { exists: true, chatId: fallback };
+    }
+  }
+
   /** Valida o segredo configurado para o webhook do WAHA em tempo constante. */
   verifyWebhookSecret(provided: string | null | undefined): boolean {
     const expected = this.webhookSecret;
