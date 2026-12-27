@@ -23,7 +23,7 @@ import {
   copyToClipboard,
   GiftPreferencesForm,
   GroupMetaLine,
-  HAVAIANAS_STYLES,
+  HavaianasStylePicker,
   RevealCard,
   ShoeSizePicker,
   StatusBadge,
@@ -1411,26 +1411,13 @@ export function GroupDetailPage() {
 
                 if (field.key === 'style' && group.theme === 'havaianas') {
                   return (
-                    <div className="field" key={field.key}>
-                      <label>{label}</label>
-                      <div className="ss-chips" role="group" aria-label={label}>
-                        {HAVAIANAS_STYLES.map((style) => (
-                          <button
-                            key={style}
-                            type="button"
-                            className={value === style ? 'ss-chip active' : 'ss-chip'}
-                            onClick={() => setEditPref('style', value === style ? '' : style)}
-                          >
-                            {style}
-                          </button>
-                        ))}
-                      </div>
-                      <input
-                        value={value}
-                        onChange={(e) => setEditPref('style', e.target.value)}
-                        placeholder={m.secretSanta.fields.stylePlaceholder}
-                      />
-                    </div>
+                    <HavaianasStylePicker
+                      key={field.key}
+                      label={label}
+                      value={value}
+                      onChange={(next) => setEditPref('style', next)}
+                      placeholder={m.secretSanta.fields.stylePlaceholder}
+                    />
                   );
                 }
 

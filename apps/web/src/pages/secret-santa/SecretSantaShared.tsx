@@ -56,16 +56,78 @@ export const SHOE_SIZES = [
   ...SHOE_SIZE_GROUPS.adult.map((o) => o.value),
 ] as const;
 
-export const HAVAIANAS_STYLES = [
-  'Tradicional',
-  'Top',
-  'Slim',
-  'Baby (com elástico)',
-  'Kids',
-  'Slide',
-  'Quadrada',
-  'Brasil Logo',
-] as const;
+export interface HavaianasStyleOption {
+  label: string;
+  value: string;
+  hintPt?: string;
+  hintEn?: string;
+}
+
+export const HAVAIANAS_STYLE_OPTIONS: readonly HavaianasStyleOption[] = [
+  { label: 'Tradicional', value: 'Tradicional' },
+  { label: 'Top', value: 'Top' },
+  { label: 'Slim', value: 'Slim' },
+  { label: 'Baby (com elástico)', value: 'Baby (com elástico)' },
+  { label: 'Kids', value: 'Kids' },
+  { label: 'Slide', value: 'Slide' },
+  {
+    label: 'Quadrada (Square)',
+    value: 'Quadrada (Square — bico levemente quadrado)',
+    hintPt:
+      '💡 Modelo Square (bico levemente quadrado com cantinhos arredondados — não é 100% reto).',
+    hintEn: '💡 Square model (slightly squared toe with rounded corners — not a sharp 90° square).',
+  },
+  { label: 'Brasil Logo', value: 'Brasil Logo' },
+];
+
+export function HavaianasStylePicker({
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  placeholder: string;
+}) {
+  const { lang } = useI18n();
+  const isSelected = (opt: HavaianasStyleOption) => {
+    const trimmed = value.trim().toLowerCase();
+    if (!trimmed) return false;
+    if (trimmed === opt.value.toLowerCase() || trimmed === opt.label.toLowerCase()) return true;
+    return opt.label.startsWith('Quadrada') && trimmed === 'quadrada';
+  };
+  const activeOption = HAVAIANAS_STYLE_OPTIONS.find(isSelected);
+  const activeHint = activeOption
+    ? lang === 'pt-BR'
+      ? activeOption.hintPt
+      : activeOption.hintEn
+    : undefined;
+
+  return (
+    <div className="field">
+      <label>{label}</label>
+      <div className="ss-chips" role="group" aria-label={label}>
+        {HAVAIANAS_STYLE_OPTIONS.map((opt) => {
+          const active = isSelected(opt);
+          return (
+            <button
+              key={opt.label}
+              type="button"
+              className={active ? 'ss-chip active' : 'ss-chip'}
+              onClick={() => onChange(active ? '' : opt.value)}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+      {activeHint && <small className="hint">{activeHint}</small>}
+    </div>
+  );
+}
 
 function detectShoeCategory(value: string): ShoeSizeCategory {
   const lower = value.trim().toLowerCase();
@@ -448,26 +510,13 @@ export function GiftPreferencesForm({
 
             if (field.key === 'style' && theme === 'havaianas') {
               return (
-                <div className="field" key={field.key}>
-                  <label>{label}</label>
-                  <div className="ss-chips" role="group" aria-label={label}>
-                    {HAVAIANAS_STYLES.map((style) => (
-                      <button
-                        key={style}
-                        type="button"
-                        className={value === style ? 'ss-chip active' : 'ss-chip'}
-                        onClick={() => setPref('style', value === style ? '' : style)}
-                      >
-                        {style}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    value={value}
-                    onChange={(e) => setPref('style', e.target.value)}
-                    placeholder={m.secretSanta.fields.stylePlaceholder}
-                  />
-                </div>
+                <HavaianasStylePicker
+                  key={field.key}
+                  label={label}
+                  value={value}
+                  onChange={(next) => setPref('style', next)}
+                  placeholder={m.secretSanta.fields.stylePlaceholder}
+                />
               );
             }
 
