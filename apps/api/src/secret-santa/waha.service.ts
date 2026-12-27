@@ -192,6 +192,7 @@ export class WahaService implements OnModuleDestroy {
           session: this.session,
           chatId,
           text,
+          linkPreview: false,
         }),
         signal: AbortSignal.timeout(8_000),
       });

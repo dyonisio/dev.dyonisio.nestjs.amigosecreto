@@ -71,6 +71,12 @@ describe('WahaService', () => {
       expect.objectContaining({
         method: 'POST',
         headers: expect.objectContaining({ 'X-Api-Key': 'k1' }),
+        body: JSON.stringify({
+          session: 'default',
+          chatId: '5515@c.us',
+          text: 'Olá!',
+          linkPreview: false,
+        }),
       }),
     );
     expect(await waha.sendText('5515@c.us', 'Falha HTTP')).toBe(false);
