@@ -806,6 +806,14 @@ const en = {
         '{queued} WhatsApp messages queued with a 20–60s anti-ban delay between each ({skipped} without opt-in).',
       forceWhatsappButton: 'Force WhatsApp',
       forceWhatsappSuccess: 'WhatsApp manually activated for {name}!',
+      adminTestWaTitle: 'WhatsApp bot test (Admin)',
+      adminTestWaHelp:
+        'Send a direct test message (typing indicator + linkPreview disabled) to any number.',
+      adminTestWaMessageLabel: 'Test message (optional)',
+      adminTestWaMessagePlaceholder: 'Leave blank for default test message with site link',
+      adminTestWaButton: 'Send test message',
+      adminTestWaSent: 'Test message sent to {chatId}!',
+      adminTestWaFailed: 'WAHA could not deliver to {chatId}. Check WAHA logs.',
     },
     questions: {
       title: 'Anonymous questions',
@@ -1740,6 +1748,14 @@ const ptBR: Dict = {
         '{queued} mensagens colocadas na fila anti-bloqueio do WhatsApp (envio gradual entre 20s e 60s cada; {skipped} ainda não ativaram).',
       forceWhatsappButton: 'Forçar WhatsApp',
       forceWhatsappSuccess: 'WhatsApp ativado manualmente para {name}!',
+      adminTestWaTitle: 'Teste do bot WhatsApp (Admin)',
+      adminTestWaHelp:
+        'Dispara uma mensagem de teste na hora (com "digitando..." e sem link preview) para qualquer número.',
+      adminTestWaMessageLabel: 'Mensagem de teste (opcional)',
+      adminTestWaMessagePlaceholder: 'Deixe em branco para usar a mensagem padrão com link do site',
+      adminTestWaButton: 'Enviar mensagem de teste',
+      adminTestWaSent: 'Mensagem de teste enviada para {chatId}!',
+      adminTestWaFailed: 'O WAHA não conseguiu entregar para {chatId}. Confira os logs do WAHA.',
     },
     questions: {
       title: 'Perguntas anônimas',

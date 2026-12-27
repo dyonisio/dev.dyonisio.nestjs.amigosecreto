@@ -36,6 +36,7 @@ import {
   NotifyWhatsappGroupDto,
   RequestWhatsappOptInDto,
   SaveFamilyGroupDto,
+  TestWhatsappMessageDto,
   UpdateGiftStatusDto,
   UpdateGroupDto,
   UpdateMyPreferencesDto,
@@ -56,6 +57,7 @@ import {
   PublicInviteGroupDto,
   QuestionsListDto,
   SecretSantaQuestionDto,
+  TestWhatsappResultDto,
   WahaWebhookAckDto,
   WhatsappNotifyResultDto,
   WhatsappOptInDto,
@@ -1524,6 +1526,30 @@ export class SecretSantaService {
     const saved = await this.participants.save(participant);
 
     return ParticipantSummaryDto.from(saved, { isOwner: true, currentUserId: userId });
+  }
+
+  /**
+   * Exclusivo para ADMIN: envia uma mensagem de teste na hora (com "digitando..." e
+   * `linkPreview: false`) para validar a conexão WAHA e o número informado.
+   */
+  async sendAdminTestWhatsapp(dto: TestWhatsappMessageDto): Promise<TestWhatsappResultDto> {
+    if (!this.waha.isEnabled()) {
+      throw new BadRequestException(i18nKey('secretSanta.whatsappBotDisabled'));
+    }
+    const digitsPhone = extractDigitsPhone(dto.whatsappPhone);
+    if (!digitsPhone) {
+      throw new BadRequestException(i18nKey('secretSanta.invalidWhatsappPhone'));
+    }
+    const resolved = await this.waha.resolveChatIdForPhone(digitsPhone);
+    if (!resolved.exists || !resolved.chatId) {
+      throw new BadRequestException(i18nKey('secretSanta.whatsappNumberNotFound'));
+    }
+
+    const text =
+      dto.message ??
+      `🤖 Teste do bot ${this.config.get<string>('app.name', 'Papelzin')} (digitando + sem link preview):\n${this.frontendUrl}`;
+    const sent = await this.waha.sendText(resolved.chatId, text);
+    return { sent, chatId: resolved.chatId };
   }
 
   private async upsertGlobalWhatsappContact(

@@ -427,6 +427,49 @@ describe('Secret Santa / Papelzin (e2e)', () => {
     expect(forcedWa.body.whatsappPhone).toBe('15944443333');
     checkSpy.mockRestore();
 
+    // Mensagem de teste WhatsApp (admin only): usuário comum -> 403; inválido/inexistente -> 400; admin ok -> 201
+    await http()
+      .post('/api/v1/secret-santa/admin/whatsapp/test')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ whatsappPhone: '15944443333' })
+      .expect(403);
+    await http()
+      .post('/api/v1/secret-santa/admin/whatsapp/test')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ whatsappPhone: '123' })
+      .expect(400);
+
+    const testCheckSpy = jest
+      .spyOn(waha, 'resolveChatIdForPhone')
+      .mockResolvedValueOnce({ exists: false, chatId: null })
+      .mockResolvedValueOnce({ exists: true, chatId: '5515944443333@c.us' });
+    await http()
+      .post('/api/v1/secret-santa/admin/whatsapp/test')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ whatsappPhone: '15944443333' })
+      .expect(400);
+
+    wahaSendSpy.mockClear();
+    const testOk = await http()
+      .post('/api/v1/secret-santa/admin/whatsapp/test')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ whatsappPhone: '15944443333' })
+      .expect(201);
+    expect(testOk.body).toEqual({ sent: true, chatId: '5515944443333@c.us' });
+    expect(wahaSendSpy).toHaveBeenCalledWith(
+      '5515944443333@c.us',
+      expect.stringContaining('Teste do bot'),
+    );
+    testCheckSpy.mockRestore();
+
+    // Com bot desligado -> 400
+    jest.spyOn(waha, 'isEnabled').mockReturnValueOnce(false);
+    await http()
+      .post('/api/v1/secret-santa/admin/whatsapp/test')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ whatsappPhone: '15944443333' })
+      .expect(400);
+
     // 7. Todos preenchem a numeração da Havaiana (tentar sortear antes avisa missingGiftInfo)
     await http()
       .post(`/api/v1/secret-santa/groups/${groupId}/draw`)

@@ -1641,6 +1641,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/secret-santa/admin/whatsapp/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a direct test message via WAHA to any phone number (admin only) */
+        post: operations["SecretSantaController_sendAdminTestWhatsapp_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/secret-santa/invite/{code}/claim/{pid}": {
         parameters: {
             query?: never;
@@ -3156,6 +3173,16 @@ export interface components {
             queued: number;
             /** @description Participants without WhatsApp opt-in or that failed to enqueue. */
             skipped: number;
+        };
+        TestWhatsappMessageDto: {
+            /** @example (15) 99798-3946 */
+            whatsappPhone: string;
+            /** @example Teste do bot Papelzin! */
+            message?: string | null;
+        };
+        TestWhatsappResultDto: {
+            sent: boolean;
+            chatId: string;
         };
         ClaimParticipantDto: {
             /** @description Short note to help the organizer confirm it is you */
@@ -8427,6 +8454,59 @@ export interface operations {
             };
             /** @description Group or participant not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SecretSantaController_sendAdminTestWhatsapp_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language for error messages */
+                "Accept-Language"?: "en" | "pt-BR";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestWhatsappMessageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestWhatsappResultDto"];
+                };
+            };
+            /** @description Bot disabled or invalid/not-found phone number */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Missing, invalid or expired token, or the session was ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Admin only */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

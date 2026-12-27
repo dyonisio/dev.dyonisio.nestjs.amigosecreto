@@ -1,11 +1,13 @@
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api/client';
 import type { components } from '../../api/schema';
+import { useAuth } from '../../auth/AuthProvider';
 import { Icon } from '../../components/Icon';
-import { Badge, ErrorAlert, PageHeader } from '../../components/ui';
+import { Badge, ErrorAlert, Field, FormError, PageHeader, SuccessAlert } from '../../components/ui';
 import { useI18n } from '../../i18n/I18nProvider';
 import { formatDate } from '../../lib/format';
-import { useQuery } from '../../lib/hooks';
+import { useAction, useQuery } from '../../lib/hooks';
 import { formatBudgetRange, StatusBadge } from './SecretSantaShared';
 
 type GroupSummary = components['schemas']['GroupSummaryDto'];
@@ -98,9 +100,37 @@ export function GroupCoverCard({
 }
 
 export function GroupsPage() {
-  const { m } = useI18n();
+  const { user } = useAuth();
+  const { m, f } = useI18n();
   const q = useQuery(() => api.GET('/api/v1/secret-santa/groups'), []);
   const groups = q.data ?? [];
+  const isAdmin = user?.role === 'admin';
+
+  const testAction = useAction();
+  const [testPhone, setTestPhone] = useState('');
+  const [testMessage, setTestMessage] = useState('');
+  const [testNotice, setTestNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handleSendTest = (e: FormEvent) => {
+    e.preventDefault();
+    if (!testPhone.trim()) return;
+    setTestNotice(null);
+    void testAction.run(async () => {
+      const { data, error } = await api.POST('/api/v1/secret-santa/admin/whatsapp/test', {
+        body: {
+          whatsappPhone: testPhone.trim(),
+          message: testMessage.trim() || null,
+        },
+      });
+      if (error || !data) throw error;
+      setTestNotice({
+        ok: data.sent,
+        text: data.sent
+          ? f(m.secretSanta.manage.adminTestWaSent, { chatId: data.chatId })
+          : f(m.secretSanta.manage.adminTestWaFailed, { chatId: data.chatId }),
+      });
+    });
+  };
 
   return (
     <>
@@ -136,6 +166,55 @@ export function GroupsPage() {
             <GroupCoverCard key={g.id} group={g} issueNumber={idx + 1} />
           ))}
         </div>
+      )}
+
+      {isAdmin && (
+        <section className="card" style={{ marginTop: 24 }}>
+          <div className="card-head">
+            <div>
+              <h2>{m.secretSanta.manage.adminTestWaTitle}</h2>
+              <p className="muted">{m.secretSanta.manage.adminTestWaHelp}</p>
+            </div>
+            <Badge tone="accent">ADMIN</Badge>
+          </div>
+          <form onSubmit={handleSendTest} noValidate>
+            <div className="ss-form-row">
+              <Field
+                label={m.secretSanta.fields.whatsappPhone}
+                type="tel"
+                placeholder={m.secretSanta.fields.whatsappPhonePlaceholder}
+                value={testPhone}
+                onChange={(e) => setTestPhone(e.target.value)}
+                required
+              />
+              <Field
+                label={m.secretSanta.manage.adminTestWaMessageLabel}
+                placeholder={m.secretSanta.manage.adminTestWaMessagePlaceholder}
+                value={testMessage}
+                onChange={(e) => setTestMessage(e.target.value)}
+                maxLength={400}
+              />
+            </div>
+            <FormError error={testAction.error} />
+            {testNotice &&
+              (testNotice.ok ? (
+                <SuccessAlert>{testNotice.text}</SuccessAlert>
+              ) : (
+                <p className="alert error" role="alert">
+                  {testNotice.text}
+                </p>
+              ))}
+            <div className="panel-actions start">
+              <button
+                type="submit"
+                className="primary"
+                disabled={testAction.busy || !testPhone.trim()}
+              >
+                <Icon name="share" /> {m.secretSanta.manage.adminTestWaButton}
+              </button>
+            </div>
+          </form>
+        </section>
       )}
     </>
   );

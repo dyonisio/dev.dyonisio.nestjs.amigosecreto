@@ -39,6 +39,7 @@ import {
   NotifyWhatsappGroupDto,
   RequestWhatsappOptInDto,
   SaveFamilyGroupDto,
+  TestWhatsappMessageDto,
   UpdateGiftStatusDto,
   UpdateGroupDto,
   UpdateMyPreferencesDto,
@@ -55,6 +56,7 @@ import {
   ParticipantSummaryDto,
   QuestionsListDto,
   SecretSantaQuestionDto,
+  TestWhatsappResultDto,
   WhatsappNotifyResultDto,
   WhatsappOptInDto,
 } from './dto/secret-santa-response.dto';
@@ -424,6 +426,17 @@ export class SecretSantaController {
     @Body() dto?: RequestWhatsappOptInDto,
   ): Promise<ParticipantSummaryDto> {
     return this.service.forceActivateWhatsapp(id, pid, userId, dto ?? {});
+  }
+
+  @Post('admin/whatsapp/test')
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Send a direct test message via WAHA to any phone number (admin only)',
+  })
+  @ApiOkResponse({ type: TestWhatsappResultDto })
+  @ApiErrors([400, 'Bot disabled or invalid/not-found phone number'], [403, 'Admin only'])
+  sendAdminTestWhatsapp(@Body() dto: TestWhatsappMessageDto): Promise<TestWhatsappResultDto> {
+    return this.service.sendAdminTestWhatsapp(dto);
   }
 
   @Post('invite/:code/claim/:pid')

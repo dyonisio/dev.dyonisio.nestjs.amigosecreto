@@ -627,3 +627,24 @@ export class NotifyWhatsappGroupDto {
   @MaxLength(400, { message: i18nValidationMessage() })
   message?: string | null;
 }
+
+export class TestWhatsappMessageDto {
+  @ApiProperty({ example: '(15) 99798-3946', maxLength: 32 })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(32, { message: i18nValidationMessage() })
+  whatsappPhone: string;
+
+  @ApiPropertyOptional({
+    example: 'Teste do bot Papelzin!',
+    maxLength: 400,
+    nullable: true,
+    type: String,
+  })
+  @IsOptional()
+  @Transform(trimToNull)
+  @IsString()
+  @MaxLength(400, { message: i18nValidationMessage() })
+  message?: string | null;
+}

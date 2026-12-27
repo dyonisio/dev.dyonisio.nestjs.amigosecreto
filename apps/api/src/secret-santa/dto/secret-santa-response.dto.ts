@@ -770,3 +770,11 @@ export class WahaWebhookAckDto {
   @ApiProperty({ nullable: true, type: String })
   participantId: string | null;
 }
+
+export class TestWhatsappResultDto {
+  @ApiProperty()
+  sent: boolean;
+
+  @ApiProperty()
+  chatId: string;
+}
